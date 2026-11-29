@@ -6,10 +6,13 @@ using Piletimyyk.Api.Services;
 
 namespace Piletimyyk.Api.Controllers;
 
-// Sales statistics for admins: one event, or all of them.
+/* Sales statistics: one event (admins, and controllers for the counters on their check-in page),
+   or all events (admins only). */
 [ApiController]
 [Route("api")]
-[Authorize(Roles = Roles.Admin)]
+// Roles are set per action: a class-level role would also apply to every action and can't be
+// loosened there.
+[Authorize]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
 public class StatsController : ControllerBase
@@ -22,6 +25,7 @@ public class StatsController : ControllerBase
     }
 
     [HttpGet("events/{id:int}/stats")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Controller}")]
     [ProducesResponseType(typeof(EventStatsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<EventStatsDto>> GetEventStats(int id)
@@ -30,6 +34,7 @@ public class StatsController : ControllerBase
     }
 
     [HttpGet("stats/events")]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(typeof(IReadOnlyList<EventStatsDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<EventStatsDto>>> GetAllStats()
     {
