@@ -55,8 +55,10 @@ function seatImage(seat: SeatDto): string {
 const LEGEND: { src: string; label: string }[] = [
   { src: `${SEAT_IMG}/seat_red_free.gif`, label: 'Vaba' },
   { src: `${SEAT_IMG}/seat_red_mine.gif`, label: 'Sinu valik' },
-  { src: `${SEAT_IMG}/seat_red_reserved.gif`, label: 'Broneeritud' },
-  { src: `${SEAT_IMG}/seat_red_sold_ginger.gif`, label: 'Müüdud' },
+  { src: `${SEAT_IMG}/seat_red_reserved.gif`, label: 'Broneeritud (popcorn hoiab kohta)' },
+  { src: `${SEAT_IMG}/seat_red_sold_ginger.gif`, label: 'Müüdud (kass istub)' },
+  // The royal seats look different, so the legend says which rows they are: "VIP read A-B".
+  { src: `${SEAT_IMG}/seat_royal_free.gif`, label: `VIP read A-${rowLabel(ROYAL_ROWS)}` },
 ]
 
 export default function SeatMap({
