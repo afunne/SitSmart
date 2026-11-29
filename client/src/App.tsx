@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { AuthProvider } from './auth/AuthContext.tsx'
 import RequireRole from './auth/RequireRole.tsx'
@@ -38,6 +38,8 @@ const router = createBrowserRouter([
       },
       { path: 'login', element: <Login /> },
       { path: 'styleguide', element: <Styleguide /> },
+      // /admin itself has no page: go to the first admin page (which checks the role).
+      { path: 'admin', element: <Navigate to="/admin/events" replace /> },
       {
         path: 'admin/halls',
         element: (
