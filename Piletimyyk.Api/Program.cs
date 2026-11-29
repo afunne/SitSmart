@@ -128,7 +128,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 // Live seat updates. The JWT comes from ?access_token= (see OnMessageReceived above).
-app.Map("/ws/seats", async (HttpContext context, SeatSocketManager sockets) =>
+app.Map("/ws/seats", async (HttpContext context, SeatSocketManager sockets, IHostApplicationLifetime lifetime) =>
 {
     if (context.User.Identity?.IsAuthenticated != true)
     {
@@ -143,7 +143,13 @@ app.Map("/ws/seats", async (HttpContext context, SeatSocketManager sockets) =>
     }
 
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
-    await sockets.HandleConnectionAsync(socket, context.RequestAborted);
+
+    /* RequestAborted alone doesn't fire on Ctrl+C: the host would wait its whole shutdown timeout
+       (30 s) for this request to end, while clients still think they are connected. Stopping on
+       ApplicationStopping drops the socket at once, so clients start reconnecting right away. */
+    using var stop = CancellationTokenSource.CreateLinkedTokenSource(
+        context.RequestAborted, lifetime.ApplicationStopping);
+    await sockets.HandleConnectionAsync(socket, stop.Token);
 });
 
 // React Router deep links (e.g. /login) load the SPA from wwwroot/index.html.
