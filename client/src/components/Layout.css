@@ -2,28 +2,25 @@
   background: var(--royal);
 }
 
-/* The logo has dark letters on a transparent background, so it sits on a light plate.
+/* The logo sits straight on the header, like in the design.
    The image has wide empty margins; .logo-crop shows only the wordmark
-   (x 443–1325, y 140–428 of the 1640×664 file) at 1/8 scale. */
+   (x 443–1325, y 140–428 of the 1640×664 file) at 44/288 scale, so it is 44px high. */
 .logo-plate {
   display: inline-flex;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--mist);
 }
 
 .logo-crop {
   position: relative;
-  width: 110px;
-  height: 36px;
+  width: 135px;
+  height: 44px;
   overflow: hidden;
 }
 
 .logo-crop img {
   position: absolute;
-  top: -17.5px;
-  left: -55.4px;
-  width: 205px;
+  top: -21.4px;
+  left: -67.7px;
+  width: 250.6px;
   max-width: none;
   height: auto;
 }
