@@ -17,5 +17,17 @@ export default defineConfig({
     // ASP.NET serves the built app from wwwroot (UseDefaultFiles + UseStaticFiles).
     outDir: '../Piletimyyk.Api/wwwroot',
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        // Libraries in their own chunks: each stays under the 500 kB warning limit, and browsers
+        // keep them cached when only our own code changes.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
+            { name: 'radix', test: /[\\/]node_modules[\\/](@radix-ui|radix-ui)[\\/]/ },
+          ],
+        },
+      },
+    },
   },
 })
