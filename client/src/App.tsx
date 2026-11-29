@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { AuthProvider } from './auth/AuthContext.tsx'
+import { AuthProvider, useAuth } from './auth/AuthContext.tsx'
 import RequireRole from './auth/RequireRole.tsx'
+import AdminLayout from './components/AdminLayout.tsx'
 import Layout from './components/Layout.tsx'
 import AdminEvents from './pages/admin/AdminEvents.tsx'
 import AdminHalls from './pages/admin/AdminHalls.tsx'
@@ -16,7 +17,51 @@ import NotFoundPage from './pages/NotFoundPage.tsx'
 // Loaded only when an admin opens it: it is the only page using recharts, a large part of the bundle.
 const AdminStats = lazy(() => import('./pages/admin/AdminStats.tsx'))
 
+/**
+ * Frame of /admin/*: the sidebar for admins, the normal site layout for everyone else. Each admin
+ * page keeps its own RequireRole, so a visitor is sent to the login page and another role sees
+ * "Ligipääs keelatud", both with the usual header.
+ */
+function AdminArea() {
+  const { user } = useAuth()
+  return user?.role === 'Admin' ? <AdminLayout /> : <Layout />
+}
+
 const router = createBrowserRouter([
+  {
+    path: 'admin',
+    element: <AdminArea />,
+    children: [
+      // /admin itself has no page: go to the first admin page (which checks the role).
+      { index: true, element: <Navigate to="/admin/events" replace /> },
+      {
+        path: 'halls',
+        element: (
+          <RequireRole roles={['Admin']}>
+            <AdminHalls />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'events',
+        element: (
+          <RequireRole roles={['Admin']}>
+            <AdminEvents />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'stats',
+        element: (
+          <RequireRole roles={['Admin']}>
+            <Suspense>
+              <AdminStats />
+            </Suspense>
+          </RequireRole>
+        ),
+      },
+    ],
+  },
   {
     element: <Layout />,
     children: [
@@ -39,34 +84,6 @@ const router = createBrowserRouter([
         ),
       },
       { path: 'login', element: <Login /> },
-      // /admin itself has no page: go to the first admin page (which checks the role).
-      { path: 'admin', element: <Navigate to="/admin/events" replace /> },
-      {
-        path: 'admin/halls',
-        element: (
-          <RequireRole roles={['Admin']}>
-            <AdminHalls />
-          </RequireRole>
-        ),
-      },
-      {
-        path: 'admin/events',
-        element: (
-          <RequireRole roles={['Admin']}>
-            <AdminEvents />
-          </RequireRole>
-        ),
-      },
-      {
-        path: 'admin/stats',
-        element: (
-          <RequireRole roles={['Admin']}>
-            <Suspense>
-              <AdminStats />
-            </Suspense>
-          </RequireRole>
-        ),
-      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

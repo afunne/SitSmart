@@ -37,6 +37,14 @@ export function formatWeekdayTime(iso: string): string {
   return `${weekdayShortFormat.format(date)} ${timeFormat.format(date)}`
 }
 
+const dayMonthFormat = new Intl.DateTimeFormat('et-EE', { day: '2-digit', month: '2-digit' })
+
+/** "L 28.11" (short weekday, day and month) in the browser's time zone. */
+export function formatWeekdayDate(iso: string): string {
+  const date = new Date(iso)
+  return `${weekdayShortFormat.format(date)} ${dayMonthFormat.format(date)}`
+}
+
 const longDateFormat = new Intl.DateTimeFormat('et-EE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 /** "Laupäev, 28. november 2026 · 19:00" in the browser's time zone; capitalized, as it starts a line. */

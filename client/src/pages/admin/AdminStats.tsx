@@ -15,25 +15,40 @@ import {
 } from '@radix-ui/themes'
 import { apiFetch } from '../../api/client.ts'
 import { errorMessage } from '../../api/errorMessage.ts'
-import type { EventStatsDto } from '../../api/types.ts'
+import type { EventDto, EventStatsDto } from '../../api/types.ts'
 import EmptyState from '../../components/EmptyState.tsx'
 import ErrorCallout from '../../components/ErrorCallout.tsx'
-import { formatPercent, formatPrice } from '../../utils/format.ts'
-import { FillPercentBars, SeatSplitDonut } from './StatsCharts.tsx'
+import { formatPercent, formatPrice, formatWeekdayDate } from '../../utils/format.ts'
+import { SeatSplitDonut } from './StatsCharts.tsx'
+import './AdminStats.css'
 
 const SKELETON_ROWS = 4
 
-/** All events with their sales figures; picking a row shows that event's figures in a card. */
+/**
+ * Summary cards, fill per event as stacked bars, and the table; picking a table row shows that
+ * event's figures in a card.
+ */
 export default function AdminStats() {
   const [stats, setStats] = useState<EventStatsDto[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  // Date and hall of each event, for the bar rows; the stats themselves don't carry them.
+  const [eventsById, setEventsById] = useState<Map<number, EventDto>>(() => new Map())
 
   useEffect(() => {
     let cancelled = false
     apiFetch<EventStatsDto[]>('/api/stats/events')
       .then(data => { if (!cancelled) setStats(data) })
       .catch(err => { if (!cancelled) setLoadError(errorMessage(err)) })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    apiFetch<EventDto[]>('/api/events')
+      .then(list => { if (!cancelled) setEventsById(new Map(list.map(e => [e.id, e]))) })
+      // Only the date and hall line is missing then; the figures are all there.
+      .catch(() => {})
     return () => { cancelled = true }
   }, [])
 
@@ -45,13 +60,21 @@ export default function AdminStats() {
   return (
     <Container size="4" px="4">
       <Section size="2">
-        <Heading as="h1" size="8" mb="5">Statistika</Heading>
+        <header className="stats-header">
+          <p className="stats-eyebrow">Haldus</p>
+          <Heading as="h1" size="8">Ürituste täituvus</Heading>
+        </header>
 
         {loadError ? (
           <ErrorCallout message={loadError} />
         ) : stats === null ? (
           <>
             <VisuallyHidden role="status">Laen statistikat…</VisuallyHidden>
+            <div className="stats-summary" aria-hidden="true">
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} height="118px" style={{ borderRadius: 16 }} />
+              ))}
+            </div>
             <Grid columns={{ initial: '1', lg: '1fr 320px' }} gap="4" align="start" aria-hidden="true">
               <StatsTable>
                 {Array.from({ length: SKELETON_ROWS }, (_, i) => (
@@ -76,60 +99,147 @@ export default function AdminStats() {
             text="Statistika ilmub siia, kui oled lisanud mõne ürituse."
           />
         ) : (
-          <Grid columns={{ initial: '1', lg: '1fr 320px' }} gap="4" align="start">
-            <Flex direction="column" gap="4" minWidth="0">
-              <StatsTable>
-                {stats.map(s => {
-                  const selected = s.eventId === selectedId
-                  return (
-                    <Table.Row
-                      key={s.eventId}
-                      align="center"
-                      onClick={() => setSelectedId(s.eventId)}
-                      style={{
-                        cursor: 'pointer',
-                        backgroundColor: selected ? 'var(--accent-a4)' : undefined,
-                      }}
-                    >
-                      <Table.RowHeaderCell>
-                        {/* The button makes the row usable with the keyboard; its click reaches the row's onClick. */}
-                        <Link asChild weight={selected ? 'bold' : 'medium'} highContrast={selected}>
-                          <button
-                            type="button"
-                            aria-pressed={selected}
-                            style={{ background: 'none', border: 0, padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
-                          >
-                            {s.name}
-                          </button>
-                        </Link>
-                      </Table.RowHeaderCell>
-                      <Table.Cell justify="end" className="tabular">{s.sold}</Table.Cell>
-                      <Table.Cell justify="end" className="tabular">{s.reserved}</Table.Cell>
-                      <Table.Cell justify="end" className="tabular">{s.free}</Table.Cell>
-                      <Table.Cell justify="end" className="tabular">{s.checkedIn}</Table.Cell>
-                      <Table.Cell justify="end" className="tabular">{formatPercent(s.fillPercent)}</Table.Cell>
-                      <Table.Cell justify="end" className="tabular">{formatPrice(s.revenue)}</Table.Cell>
-                    </Table.Row>
-                  )
-                })}
-              </StatsTable>
+          <>
+            <StatsSummary stats={stats} />
+            <FillByEvent stats={stats} eventsById={eventsById} />
 
-              <Card size="3">
-                <FillPercentBars stats={stats} onSelect={setSelectedId} />
-              </Card>
-            </Flex>
+            <Grid columns={{ initial: '1', lg: '1fr 320px' }} gap="4" align="start">
+              <Flex direction="column" gap="4" minWidth="0">
+                <StatsTable>
+                  {stats.map(s => {
+                    const selected = s.eventId === selectedId
+                    return (
+                      <Table.Row
+                        key={s.eventId}
+                        align="center"
+                        onClick={() => setSelectedId(s.eventId)}
+                        style={{
+                          cursor: 'pointer',
+                          backgroundColor: selected ? 'var(--accent-a4)' : undefined,
+                        }}
+                      >
+                        <Table.RowHeaderCell>
+                          {/* The button makes the row usable with the keyboard; its click reaches the row's onClick. */}
+                          <Link asChild weight={selected ? 'bold' : 'medium'} highContrast={selected}>
+                            <button
+                              type="button"
+                              aria-pressed={selected}
+                              style={{ background: 'none', border: 0, padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+                            >
+                              {s.name}
+                            </button>
+                          </Link>
+                        </Table.RowHeaderCell>
+                        <Table.Cell justify="end" className="tabular">{s.sold}</Table.Cell>
+                        <Table.Cell justify="end" className="tabular">{s.reserved}</Table.Cell>
+                        <Table.Cell justify="end" className="tabular">{s.free}</Table.Cell>
+                        <Table.Cell justify="end" className="tabular">{s.checkedIn}</Table.Cell>
+                        <Table.Cell justify="end" className="tabular">{formatPercent(s.fillPercent)}</Table.Cell>
+                        <Table.Cell justify="end" className="tabular">{formatPrice(s.revenue)}</Table.Cell>
+                      </Table.Row>
+                    )
+                  })}
+                </StatsTable>
+              </Flex>
 
-            {selectedId === null ? (
-              <Card size="3">
-                <Text as="p" color="gray">Vali tabelist üritus, et näha selle statistikat.</Text>
-              </Card>
-            ) : (
-              <EventStatsCard eventId={selectedId} onLoaded={handleDetailLoaded} />
-            )}
-          </Grid>
+              {selectedId === null ? (
+                <Card size="3">
+                  <Text as="p" color="gray">Vali tabelist üritus, et näha selle statistikat.</Text>
+                </Card>
+              ) : (
+                <EventStatsCard eventId={selectedId} onLoaded={handleDetailLoaded} />
+              )}
+            </Grid>
+          </>
         )}
       </Section>
     </Container>
+  )
+}
+
+/** The four totals over all events, as number cards. */
+function StatsSummary({ stats }: { stats: EventStatsDto[] }) {
+  const sum = (pick: (s: EventStatsDto) => number) => stats.reduce((total, s) => total + pick(s), 0)
+  const sold = sum(s => s.sold)
+  const seats = sum(s => s.totalSeats)
+  // Over all seats, so a big hall counts more than a small one.
+  const fill = seats === 0 ? 0 : (sold / seats) * 100
+
+  const cards = [
+    { label: 'Müüdud piletid', value: String(sold), note: `kokku ${seats} kohast` },
+    { label: 'Keskmine täituvus', value: formatPercent(Math.round(fill)), note: `${stats.length} ${stats.length === 1 ? 'üritus' : 'üritust'}` },
+    { label: 'Müügitulu', value: formatPrice(sum(s => s.revenue)), note: 'kõik üritused' },
+    { label: 'Sisse pääsenud', value: String(sum(s => s.checkedIn)), note: 'kontrollitud piletid' },
+  ]
+
+  return (
+    <dl className="stats-summary">
+      {cards.map(card => (
+        <div key={card.label} className="stats-card">
+          <dt className="stats-card-label">{card.label}</dt>
+          <dd className="stats-card-value tabular">{card.value}</dd>
+          <dd className="stats-card-note">{card.note}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+interface FillByEventProps {
+  stats: EventStatsDto[]
+  eventsById: Map<number, EventDto>
+}
+
+/** One row per event: name and date, a stacked bar (sold | reserved | free), fill % and sold / total. */
+function FillByEvent({ stats, eventsById }: FillByEventProps) {
+  const share = (part: number, total: number) => (total === 0 ? '0%' : `${(part / total) * 100}%`)
+
+  return (
+    <Card size="3" asChild>
+      <section className="fill-card" aria-labelledby="fill-heading">
+        <div className="fill-card-header">
+          <Heading as="h2" size="5" id="fill-heading">Täituvus ürituste kaupa</Heading>
+          <ul className="fill-legend">
+            <li><span className="fill-swatch fill-swatch--sold" aria-hidden="true" />Müüdud</li>
+            <li><span className="fill-swatch fill-swatch--reserved" aria-hidden="true" />Broneeritud</li>
+            <li><span className="fill-swatch fill-swatch--free" aria-hidden="true" />Vaba</li>
+          </ul>
+        </div>
+
+        {/* Scrolls sideways on narrow screens instead of squashing the bars. */}
+        <div className="fill-scroll">
+          <ul className="fill-rows">
+            {stats.map(s => {
+              const event = eventsById.get(s.eventId)
+              return (
+                <li key={s.eventId} className="fill-row">
+                  <div className="fill-row-name">
+                    <span className="fill-row-title">{s.name}</span>
+                    {event && (
+                      <span className="fill-row-when tabular">
+                        {formatWeekdayDate(event.startsAt)} · {event.hallName}
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className="fill-bar"
+                    role="img"
+                    aria-label={`${s.sold} müüdud, ${s.reserved} broneeritud, ${s.free} vaba`}
+                  >
+                    {s.sold > 0 && <span className="fill-bar-sold" style={{ width: share(s.sold, s.totalSeats) }} />}
+                    {s.reserved > 0 && (
+                      <span className="fill-bar-reserved" style={{ width: share(s.reserved, s.totalSeats) }} />
+                    )}
+                  </div>
+                  <span className="fill-row-percent tabular">{formatPercent(Math.round(s.fillPercent))}</span>
+                  <span className="fill-row-count tabular">{s.sold} / {s.totalSeats}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </section>
+    </Card>
   )
 }
 

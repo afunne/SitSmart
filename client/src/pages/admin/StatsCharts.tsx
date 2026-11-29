@@ -1,18 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Flex, Text } from '@radix-ui/themes'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Sector,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type PieSectorShapeProps,
-} from 'recharts'
+import { Pie, PieChart, ResponsiveContainer, Sector, Tooltip, type PieSectorShapeProps } from 'recharts'
 import type { EventStatsDto } from '../../api/types.ts'
 import { formatPercent } from '../../utils/format.ts'
 import './StatsCharts.css'
@@ -26,11 +14,6 @@ function cssColor(name: string): string {
 function useChartColors() {
   const [colors] = useState(() => ({
     surface: cssColor('--plum'),
-    hoverBackground: cssColor('--plum-raised'),
-    grid: cssColor('--royal'),
-    text: cssColor('--off-white'),
-    bar: cssColor('--ruby'),
-    barHover: cssColor('--rose'),
     sold: cssColor('--seat-sold-chart'),
     reserved: cssColor('--seat-reserved'),
     free: cssColor('--seat-free'),
@@ -121,85 +104,6 @@ export function SeatSplitDonut({ stats }: { stats: EventStatsDto }) {
           ))}
         </ul>
       </Flex>
-    </figure>
-  )
-}
-
-// ---- Bars: fill % of every event ----
-
-const ROW_HEIGHT = 32
-const AXIS_HEIGHT = 32
-const MAX_LABEL_LENGTH = 18
-
-/** Long event names are cut on the axis; the tooltip and the table show them in full. */
-const shortName = (name: string) =>
-  name.length > MAX_LABEL_LENGTH ? `${name.slice(0, MAX_LABEL_LENGTH - 1).trimEnd()}…` : name
-
-interface FillPercentBarsProps {
-  stats: EventStatsDto[]
-  onSelect: (eventId: number) => void
-}
-
-/** Fill % per event as horizontal bars, in the table's order. Clicking a bar selects the event. */
-export function FillPercentBars({ stats, onSelect }: FillPercentBarsProps) {
-  const colors = useChartColors()
-  const tick = { fill: colors.text, fontSize: 12 }
-
-  return (
-    <figure className="chart-figure">
-      <figcaption>
-        <Text size="2" weight="medium">Täituvus ürituste kaupa</Text>
-        <Text size="1" color="gray" as="div">Täpsed arvud on tabelis.</Text>
-      </figcaption>
-      <ResponsiveContainer width="100%" height={stats.length * ROW_HEIGHT + AXIS_HEIGHT}>
-        <BarChart
-          data={stats}
-          layout="vertical"
-          margin={{ top: 4, right: 16, bottom: 0, left: 0 }}
-          title="Täituvus ürituste kaupa, protsentides"
-        >
-          <CartesianGrid horizontal={false} stroke={colors.grid} strokeWidth={1} />
-          <XAxis
-            type="number"
-            domain={[0, 100]}
-            ticks={[0, 25, 50, 75, 100]}
-            tickFormatter={(v: number) => `${v}%`}
-            tick={tick}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            type="category"
-            dataKey="name"
-            width={150}
-            tickFormatter={shortName}
-            tick={tick}
-            axisLine={{ stroke: colors.grid }}
-            tickLine={false}
-          />
-          <Tooltip
-            // Recharts draws the hover band with a #ccc outline by default.
-            cursor={{ fill: colors.hoverBackground, stroke: 'none' }}
-            content={({ active, payload }) => {
-              const item = payload?.[0]
-              if (!active || !item) return null
-              const event = item.payload as EventStatsDto
-              return <ChartTooltip value={formatPercent(event.fillPercent)} label={event.name} color={colors.bar} />
-            }}
-          />
-          <Bar
-            dataKey="fillPercent"
-            name="Täituvus"
-            fill={colors.bar}
-            activeBar={{ fill: colors.barHover }}
-            barSize={16}
-            // 4px rounded at the data end, square at the baseline.
-            radius={[0, 4, 4, 0]}
-            cursor="pointer"
-            onClick={(data) => onSelect((data.payload as EventStatsDto).eventId)}
-          />
-        </BarChart>
-      </ResponsiveContainer>
     </figure>
   )
 }
