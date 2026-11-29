@@ -16,6 +16,7 @@
   --rose: #F27A9F;         /* hover / focus, links on Deep Plum */
   --mist: #F7F2FA;         /* light surfaces (ticket, print) */
   --off-white: #FBF7FC;    /* text on dark backgrounds */
+  --lavender: #D9CCE6;     /* secondary text on dark backgrounds: 10.8:1 on Deep Plum */
 
   --border-strong: #8E7AA8; /* borders that must be visible */
 

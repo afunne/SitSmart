@@ -1,4 +1,4 @@
-import { Box, Button, Container, Flex, Link, Text } from '@radix-ui/themes'
+import { Container } from '@radix-ui/themes'
 import { NavLink, Outlet, Link as RouterLink, useNavigate } from 'react-router'
 import type { Role } from '../api/types.ts'
 import { useAuth } from '../auth/AuthContext.tsx'
@@ -32,52 +32,46 @@ export default function Layout() {
 
   return (
     <>
-      <Box asChild className="site-header">
-        <header>
-          <Container size="4" px="4">
-            <Flex align="center" justify="between" gap="4" py="3" wrap="wrap">
-              <Flex align="center" gap="5" wrap="wrap">
-                <RouterLink to="/" className="logo-plate">
-                  <span className="logo-crop">
-                    <img src="/img/Sitsmart_logo.png" alt="SitSmart" />
-                  </span>
+      <header className="site-header">
+        <Container size="4" px="4">
+          <div className="site-header-bar">
+            <RouterLink to="/" className="logo-plate">
+              <span className="logo-crop">
+                <img src="/img/Sitsmart_logo.png" alt="SitSmart" />
+              </span>
+            </RouterLink>
+
+            <div className="site-header-right">
+              <nav aria-label="Peamenüü">
+                <ul className="nav-list">
+                  {visibleItems.map(item => (
+                    <li key={item.to}>
+                      {/* NavLink marks the current page with aria-current="page"; the CSS styles
+                          the active pill from that, so what is seen and what is announced match. */}
+                      <NavLink to={item.to} end={item.to === '/'} className="nav-link">
+                        {item.label}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+
+              {user ? (
+                <div className="header-account">
+                  <span className="header-email">{user.email}</span>
+                  <button type="button" className="header-button header-button--outline" onClick={handleLogout}>
+                    Logi välja
+                  </button>
+                </div>
+              ) : (
+                <RouterLink to="/login" className="header-button header-button--primary">
+                  Logi sisse
                 </RouterLink>
-
-                <nav aria-label="Peamenüü">
-                  <Flex asChild gap="4" wrap="wrap" m="0" p="0" style={{ listStyle: 'none' }}>
-                    <ul>
-                      {visibleItems.map(item => (
-                        <li key={item.to}>
-                          <Link asChild size="3" weight="medium" underline="hover">
-                            <NavLink to={item.to} end={item.to === '/'} className="nav-link">
-                              {item.label}
-                            </NavLink>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </Flex>
-                </nav>
-              </Flex>
-
-              <Flex align="center" gap="3">
-                {user ? (
-                  <>
-                    <Text size="2">{user.email}</Text>
-                    <Button variant="outline" color="gray" highContrast onClick={handleLogout}>
-                      Logi välja
-                    </Button>
-                  </>
-                ) : (
-                  <Button asChild>
-                    <RouterLink to="/login">Logi sisse</RouterLink>
-                  </Button>
-                )}
-              </Flex>
-            </Flex>
-          </Container>
-        </header>
-      </Box>
+              )}
+            </div>
+          </div>
+        </Container>
+      </header>
 
       <main>
         <Outlet />

@@ -1,5 +1,25 @@
 .site-header {
-  background: var(--royal);
+  background: var(--plum);
+  border-bottom: 1px solid var(--royal);
+}
+
+/* Logo on the left, menu and account on the right; 44px logo + 10px above and below = 64px. */
+.site-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 0;
+  box-sizing: border-box;
+}
+
+.site-header-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
 
 /* The logo sits straight on the header, like in the design.
@@ -25,8 +45,94 @@
   height: auto;
 }
 
-/* Rose Ruby links on Royal Purple: 4.63:1. The current page is Off White and underlined. */
-.nav-link[aria-current='page'] {
+/* ---- Menu ---- */
+
+.nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Off White on Deep Plum (15.6:1) and on the Raised Plum pill (13.3:1). */
+.nav-link {
+  display: block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
   color: var(--off-white);
-  text-decoration-line: underline;
+  text-decoration: none;
+  transition: background-color 150ms;
+}
+
+.nav-link:hover {
+  background: var(--plum-raised);
+}
+
+/* The current page (NavLink sets aria-current when isActive). */
+.nav-link[aria-current='page'] {
+  background: var(--plum-raised);
+  font-weight: 600;
+}
+
+/* ---- Account ---- */
+
+.header-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-email {
+  font-size: 13px;
+  color: var(--lavender);
+}
+
+.header-button {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+/* Off White text, border 4.33:1 on Deep Plum (outlines need 3:1). */
+.header-button--outline {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--off-white);
+}
+
+.header-button--outline:hover {
+  background: var(--plum-raised);
+}
+
+/* Ink Purple on Light Ruby: 4.63:1; on the Rose Ruby hover 7.03:1. */
+.header-button--primary {
+  border: 1px solid var(--ruby);
+  background: var(--ruby);
+  color: var(--ink);
+}
+
+.header-button--primary:hover {
+  border-color: var(--rose);
+  background: var(--rose);
+}
+
+/* Plain links and buttons have no Radix focus ring, so give them one (Rose Ruby: 6.34:1 on Deep Plum). */
+.logo-plate:focus-visible,
+.nav-link:focus-visible,
+.header-button:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
 }
