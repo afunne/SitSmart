@@ -37,6 +37,15 @@ export function formatWeekdayTime(iso: string): string {
   return `${weekdayShortFormat.format(date)} ${timeFormat.format(date)}`
 }
 
+const longDateFormat = new Intl.DateTimeFormat('et-EE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
+/** "Laupäev, 28. november 2026 · 19:00" in the browser's time zone; capitalized, as it starts a line. */
+export function formatLongDateTime(iso: string): string {
+  const date = new Date(iso)
+  const day = longDateFormat.format(date)
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${timeFormat.format(date)}`
+}
+
 /** "15,00 €" */
 export function formatPrice(price: number): string {
   return priceFormat.format(price)

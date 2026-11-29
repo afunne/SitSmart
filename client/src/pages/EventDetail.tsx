@@ -6,13 +6,13 @@ import {
   Card,
   Container,
   Flex,
-  Grid,
   Heading,
   IconButton,
   Link,
   Section,
   Skeleton,
   Text,
+  VisuallyHidden,
 } from '@radix-ui/themes'
 import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -32,7 +32,7 @@ import ErrorCallout from '../components/ErrorCallout.tsx'
 import SeatMap from '../components/SeatMap.tsx'
 import { useSeatSocket, type SeatMessage } from '../hooks/useSeatSocket.ts'
 import { defaultEventImage } from '../utils/defaultEventImage.ts'
-import { formatDateTime, formatPrice, formatTime, rowLabel } from '../utils/format.ts'
+import { formatLongDateTime, formatPrice, rowLabel } from '../utils/format.ts'
 import './EventDetail.css'
 
 /** Same as ReservationService.MaxActiveReservationsPerUser in the API (counted across all events). */
@@ -348,76 +348,76 @@ export default function EventDetail() {
 
   const { connected } = useSeatSocket(eventId, handleSeatMessage, handleReconnect)
 
+  const backLink = (
+    <Link asChild size="2">
+      <RouterLink to="/"><i className="ti ti-arrow-left" aria-hidden="true" /> Kõik üritused</RouterLink>
+    </Link>
+  )
+
+  if (error) {
+    return (
+      <Container size="4" px="4">
+        <Section size="2">
+          <Box mb="4">{backLink}</Box>
+          <ErrorCallout message={error} />
+        </Section>
+      </Container>
+    )
+  }
+
   return (
     <Container size="4" px="4">
       <Section size="2">
-        <Box mb="4">
-          <Link asChild size="2">
-            <RouterLink to="/"><i className="ti ti-arrow-left" aria-hidden="true" /> Kõik üritused</RouterLink>
-          </Link>
-        </Box>
-
-        {error && <ErrorCallout message={error} />}
-
-        {!error && !data && (
-          <>
-            <Box aria-hidden="true" mb="6">
-              <Skeleton width="50%" height="40px" mb="4" />
-              <Skeleton width="320px" maxWidth="100%" height="20px" />
-            </Box>
-            <Heading as="h2" size="6" mb="3">Vali koht</Heading>
-            <Grid columns={{ initial: '1', md: '1fr 300px' }} gap="4" align="start">
-              <Card size="3">
-                <Flex direction="column" align="center" justify="center" gap="3" py="9" role="status">
-                  <img src="/img/seats/seat_red_reserved.gif" alt="" width={96} height={96} className="pixelated" />
-                  <Text color="gray">Laadin kohti…</Text>
-                </Flex>
-              </Card>
-              <Card size="3" aria-hidden="true">
-                <Skeleton width="60%" height="24px" mb="3" />
-                <Skeleton width="80%" height="16px" />
-              </Card>
-            </Grid>
-          </>
-        )}
-
-        {data && (
-          <>
-            <Flex gap="5" wrap="wrap" align="start" mb="6">
-              {/* key: a new event starts with a fresh load-failure state. */}
-              <EventPicture key={data.event.id} event={data.event} />
-              <Box flexBasis="320px" flexGrow="1" minWidth="0">
-                <Heading as="h1" size="8" mb="3">{data.event.name}</Heading>
-                <Flex gap="5" wrap="wrap" mb="4">
-                  <Text className="tabular">
-                    <i className="ti ti-calendar-event" aria-hidden="true" /> {formatDateTime(data.event.startsAt)}
-                  </Text>
-                  <Text>
-                    <i className="ti ti-map-pin" aria-hidden="true" /> {data.event.hallName}
-                  </Text>
-                  <Text className="tabular">
-                    <i className="ti ti-ticket" aria-hidden="true" /> {formatPrice(data.event.price)}
-                  </Text>
-                </Flex>
+        {/* Event info in a narrow column on the left, the seat map and the selection bar on the right
+            (one column under Radix's md breakpoint). */}
+        <div className="event-detail">
+          <div className="event-detail-info">
+            {backLink}
+            {data ? (
+              <>
+                {/* key: a new event starts with a fresh load-failure state. */}
+                <EventPicture key={data.event.id} event={data.event} />
+                {/* TODO(#40): type label (KONTSERT / TEATER / STAND-UP / FILM) once the API returns the hall type. */}
+                <Heading as="h1" size="8" className="event-detail-title">{data.event.name}</Heading>
+                <div className="event-detail-meta">
+                  <span className="tabular">{formatLongDateTime(data.event.startsAt)}</span>
+                  <span className="tabular">
+                    {data.event.hallName} · {data.seatMap.rows} rida × {data.seatMap.seatsPerRow}{' '}
+                    {data.seatMap.seatsPerRow === 1 ? 'koht' : 'kohta'}
+                  </span>
+                  <span className="event-detail-price tabular">Pilet {formatPrice(data.event.price)}</span>
+                </div>
                 {data.event.description && (
-                  <Text as="p" color="gray" style={{ whiteSpace: 'pre-line' }}>{data.event.description}</Text>
+                  <p className="event-detail-description">{data.event.description}</p>
                 )}
-              </Box>
-            </Flex>
+              </>
+            ) : (
+              <>
+                <Skeleton className="event-detail-image" />
+                <Skeleton width="80%" height="36px" />
+                <Skeleton width="70%" height="18px" />
+                <Skeleton width="60%" height="18px" />
+              </>
+            )}
+          </div>
 
-            <Flex align="center" gap="3" wrap="wrap" mb="3">
-              <Heading as="h2" size="6">Vali koht</Heading>
-              {!connected && (
+          <section className="event-detail-seats" aria-labelledby="seats-heading">
+            <div className="event-detail-seats-header">
+              <Heading as="h2" size="6" id="seats-heading">Vali koht</Heading>
+              {!connected ? (
                 <Badge size="2" color="amber" variant="solid" role="status">
                   <i className="ti ti-wifi-off" aria-hidden="true" />
                   Ühendus katkes - proovin uuesti...
                 </Badge>
+              ) : (
+                // Only logged-in users have the live connection (the socket needs the token).
+                user && <Text size="2" className="event-detail-live">Kohad uuenevad reaalajas</Text>
               )}
-            </Flex>
+            </div>
 
-            <Grid columns={{ initial: '1', md: '1fr 300px' }} gap="4" align="start">
-              {/* minWidth 0 lets a wide hall scroll inside the card instead of stretching the grid. */}
-              <Card size="3" style={{ minWidth: 0 }}>
+            {/* minWidth 0 lets a wide hall scroll inside the card instead of stretching the grid. */}
+            <Card size="3" style={{ minWidth: 0 }}>
+              {data ? (
                 <SeatMap
                   rows={data.seatMap.rows}
                   seatsPerRow={data.seatMap.seatsPerRow}
@@ -425,74 +425,74 @@ export default function EventDetail() {
                   onSeatClick={handleSeatClick}
                   changedSeatIds={changedSeatIds}
                 />
-              </Card>
+              ) : (
+                <Flex direction="column" align="center" justify="center" gap="3" py="9" role="status">
+                  <img src="/img/seats/seat_red_reserved.gif" alt="" width={96} height={96} className="pixelated" />
+                  <Text color="gray">Laadin kohti…</Text>
+                </Flex>
+              )}
+            </Card>
 
-              <Card size="3" asChild>
-                <aside aria-labelledby="selection-heading">
-                  <Heading as="h3" size="5" mb="3" id="selection-heading">Sinu valik</Heading>
-                  {remainingMs !== null && (
-                    <Flex align="center" justify="between" gap="2" mb="3">
-                      <Text size="2" id="hold-timer-label">Aega jäänud</Text>
-                      <span
-                        role="timer"
-                        aria-labelledby="hold-timer-label"
-                        className={remainingMs <= 60_000 ? 'hold-timer hold-timer--urgent' : 'hold-timer'}
-                      >
-                        <i className="ti ti-clock" aria-hidden="true" />
-                        {formatCountdown(remainingMs)}
-                      </span>
-                    </Flex>
-                  )}
+            {/* Clicking a free seat already holds it, so the bar lists the held seats and buys them. */}
+            <Card size="3" asChild>
+              <section className="selection-bar" aria-labelledby="selection-heading">
+                <div className="selection-bar-seats">
+                  <Text as="p" size="2" id="selection-heading" className="selection-bar-label">Valitud kohad</Text>
                   {!isBuyer ? (
-                    <>
-                      <Text as="p" size="2" color="gray" mb="3">Kohtade valimiseks logi sisse.</Text>
-                      <Button onClick={goToLogin}>Logi sisse</Button>
-                    </>
+                    <Text as="p" size="2">Kohtade valimiseks logi sisse.</Text>
                   ) : selected.length === 0 ? (
-                    <Text as="p" size="2" color="gray">Vali saaliplaanilt vaba koht.</Text>
+                    <Text as="p" size="2">Vali saaliplaanilt vaba koht.</Text>
                   ) : (
+                    <ul className="selection-list">
+                      {selected.map((r) => (
+                        <li key={r.id} className="selection-chip">
+                          <span className="tabular">Rida {rowLabel(r.row)}, koht {r.number}</span>
+                          <IconButton
+                            size="1"
+                            variant="ghost"
+                            color="gray"
+                            radius="full"
+                            disabled={purchasing}
+                            aria-label={`Tühista rida ${rowLabel(r.row)}, koht ${r.number}`}
+                            onClick={() => void withPending(r.seatId, () => cancel(r.seatId))}
+                          >
+                            <i className="ti ti-x" aria-hidden="true" />
+                          </IconButton>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="selection-bar-actions">
+                  {!isBuyer ? (
+                    <Button size="3" onClick={goToLogin}>Logi sisse</Button>
+                  ) : selected.length > 0 && data && (
                     <>
-                      <Flex asChild direction="column" gap="2" mb="3">
-                        <ul className="selection-list">
-                          {selected.map((r) => (
-                            <li key={r.id}>
-                              <Flex align="center" justify="between" gap="2">
-                                <Box>
-                                  <Text as="div" weight="medium" className="tabular">
-                                    Rida {rowLabel(r.row)}, koht {r.number}
-                                  </Text>
-                                  <Text as="div" size="1" color="gray" className="tabular">
-                                    Hoitud kuni {formatTime(r.expiresAt)}
-                                  </Text>
-                                </Box>
-                                <IconButton
-                                  variant="ghost"
-                                  color="gray"
-                                  disabled={purchasing}
-                                  aria-label={`Tühista rida ${rowLabel(r.row)}, koht ${r.number}`}
-                                  onClick={() => void withPending(r.seatId, () => cancel(r.seatId))}
-                                >
-                                  <i className="ti ti-x" aria-hidden="true" />
-                                </IconButton>
-                              </Flex>
-                            </li>
-                          ))}
-                        </ul>
-                      </Flex>
-                      <Flex justify="between" pt="3" mb="4" className="selection-total">
-                        <Text weight="medium">Kokku</Text>
-                        <Text weight="medium" className="tabular">{formatPrice(selected.length * data.event.price)}</Text>
-                      </Flex>
-                      <Button size="3" style={{ width: '100%' }} loading={purchasing} onClick={() => void purchase()}>
+                      {remainingMs !== null && (
+                        <span
+                          role="timer"
+                          aria-label={`Aega jäänud ${formatCountdown(remainingMs)}`}
+                          className={remainingMs <= 60_000 ? 'hold-timer hold-timer--urgent' : 'hold-timer'}
+                        >
+                          <i className="ti ti-clock" aria-hidden="true" />
+                          {formatCountdown(remainingMs)}
+                        </span>
+                      )}
+                      <span className="selection-total tabular">
+                        <VisuallyHidden>Kokku </VisuallyHidden>
+                        {formatPrice(selected.length * data.event.price)}
+                      </span>
+                      <Button size="3" loading={purchasing} onClick={() => void purchase()}>
                         Osta
                       </Button>
                     </>
                   )}
-                </aside>
-              </Card>
-            </Grid>
-          </>
-        )}
+                </div>
+              </section>
+            </Card>
+          </section>
+        </div>
       </Section>
     </Container>
   )
