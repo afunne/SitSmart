@@ -28,6 +28,15 @@ export function formatTime(iso: string): string {
   return timeFormat.format(new Date(iso))
 }
 
+// Estonian short weekdays are one letter: E T K N R L P.
+const weekdayShortFormat = new Intl.DateTimeFormat('et-EE', { weekday: 'short' })
+
+/** "L 19:00" (short weekday and time) in the browser's time zone. */
+export function formatWeekdayTime(iso: string): string {
+  const date = new Date(iso)
+  return `${weekdayShortFormat.format(date)} ${timeFormat.format(date)}`
+}
+
 /** "15,00 €" */
 export function formatPrice(price: number): string {
   return priceFormat.format(price)

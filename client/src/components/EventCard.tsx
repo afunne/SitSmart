@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Badge, Box, Button, Card, Flex, Heading, Inset, Text } from '@radix-ui/themes'
+import { Badge, Button, VisuallyHidden } from '@radix-ui/themes'
 import { Link as RouterLink } from 'react-router'
 import type { EventDto } from '../api/types.ts'
 import { defaultEventImage } from '../utils/defaultEventImage.ts'
-import { formatDateTime, formatDay, formatMonthShort, formatPrice } from '../utils/format.ts'
+import { formatDateTime, formatDay, formatMonthShort, formatPrice, formatWeekdayTime } from '../utils/format.ts'
 import './EventCard.css'
 
 export default function EventCard({ event }: { event: EventDto }) {
@@ -12,8 +12,8 @@ export default function EventCard({ event }: { event: EventDto }) {
   const useDefault = !event.imageUrl || imageFailed
 
   return (
-    <Card size="2" className="event-card">
-      <Inset clip="padding-box" side="top" pb="current" className="event-card-media">
+    <article className="event-card">
+      <div className="event-card-media">
         <img
           className="event-card-image"
           // TODO(#40): pass event.hallType once the API returns it.
@@ -23,33 +23,36 @@ export default function EventCard({ event }: { event: EventDto }) {
           height={216}
           onError={() => setImageFailed(true)}
         />
-        {/* Hidden from screen readers: the full date is in the text below. */}
+        {/* Hidden from screen readers: they get the full date in the meta line. */}
         <Badge color="ruby" variant="solid" size="2" className="event-card-date" aria-hidden="true">
           <span className="event-card-date-day tabular">{formatDay(event.startsAt)}</span>
           <span className="event-card-date-month">{formatMonthShort(event.startsAt)}</span>
         </Badge>
-      </Inset>
+      </div>
 
-      <Heading as="h2" size="5" mb="2">{event.name}</Heading>
-      <Flex direction="column" gap="1" mb="4">
-        <Text as="p" size="2" className="tabular">
-          <i className="ti ti-calendar-event" aria-hidden="true" /> {formatDateTime(event.startsAt)}
-        </Text>
-        <Text as="p" size="2">
-          <i className="ti ti-map-pin" aria-hidden="true" /> {event.hallName}
-        </Text>
-        <Text as="p" size="2" className="tabular">
-          <i className="ti ti-ticket" aria-hidden="true" /> {formatPrice(event.price)}
-        </Text>
-      </Flex>
+      <div className="event-card-body">
+        {/* TODO(#40): type label (KONTSERT / TEATER / STAND-UP / FILM) once the API returns the hall type. */}
+        <h2 className="event-card-title">{event.name}</h2>
+        <p className="event-card-meta">
+          {/* "L 19:00" on screen; the badge and this short form say the date only visually,
+              so screen readers get the full date instead. */}
+          <time dateTime={event.startsAt}>
+            <span aria-hidden="true">{formatWeekdayTime(event.startsAt)}</span>
+            <VisuallyHidden>{formatDateTime(event.startsAt)}</VisuallyHidden>
+          </time>
+          <span aria-hidden="true"> · </span>
+          {event.hallName}
+        </p>
 
-      <Box className="event-card-action">
-        <Button asChild size="3">
-          <RouterLink to={`/events/${event.id}`} aria-label={`Vali koht: ${event.name}`}>
-            Vali koht
-          </RouterLink>
-        </Button>
-      </Box>
-    </Card>
+        <div className="event-card-footer">
+          <span className="event-card-price tabular">Alates {formatPrice(event.price)}</span>
+          <Button asChild size="3">
+            <RouterLink to={`/events/${event.id}`} aria-label={`Vali koht: ${event.name}`}>
+              Vali koht
+            </RouterLink>
+          </Button>
+        </div>
+      </div>
+    </article>
   )
 }

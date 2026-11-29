@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Card, Container, Flex, Grid, Heading, Inset, Section, Skeleton, VisuallyHidden } from '@radix-ui/themes'
+import { Button, Container, Flex, Grid, Heading, Section, Skeleton, VisuallyHidden } from '@radix-ui/themes'
 import { apiFetch } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import type { EventDto } from '../api/types.ts'
@@ -46,18 +46,17 @@ function CategoryFilter() {
 /** Placeholder with the same shape as EventCard, shown while the list loads. */
 function EventCardSkeleton() {
   return (
-    <Card size="2" className="event-card">
-      <Inset clip="padding-box" side="top" pb="current">
-        <Skeleton className="event-card-image" />
-      </Inset>
-      <Skeleton width="70%" height="28px" mb="3" />
-      <Flex direction="column" gap="2" mb="4">
-        <Skeleton width="60%" height="16px" />
-        <Skeleton width="40%" height="16px" />
-        <Skeleton width="30%" height="16px" />
-      </Flex>
-      <Skeleton width="100%" height="40px" className="event-card-action" />
-    </Card>
+    <div className="event-card">
+      <Skeleton className="event-card-image" />
+      <div className="event-card-body">
+        <Skeleton width="70%" height="24px" />
+        <Skeleton width="50%" height="18px" />
+        <div className="event-card-footer">
+          <Skeleton width="35%" height="20px" />
+          <Skeleton width="104px" height="40px" />
+        </div>
+      </div>
+    </div>
   )
 }
 
