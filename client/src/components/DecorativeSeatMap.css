@@ -1,0 +1,31 @@
+/* Seat size and gap come from theme.css; a page can make the seats smaller by setting
+   --deco-seat-size on an ancestor (the events hero does on phones). */
+.deco-seatmap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--deco-seat-gap);
+}
+
+.deco-seatmap-row {
+  display: flex;
+  gap: var(--deco-seat-gap);
+}
+
+.deco-seatmap-seat,
+.deco-seatmap-stage {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.deco-seatmap-seat {
+  width: var(--deco-seat-size);
+  height: var(--deco-seat-size);
+}
+
+/* As wide as a row of seats: 7 seats and 6 gaps. */
+.deco-seatmap-stage {
+  width: calc(7 * var(--deco-seat-size) + 6 * var(--deco-seat-gap));
+  height: auto;
+  margin-top: var(--space-3);
+}

@@ -40,10 +40,10 @@
   --font-heading: "Poppins", system-ui, sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
 
-  /* ---- Events hero ---- */
-  --hero-seat-size: 48px;       /* pixel seats, shown at their own size */
-  --hero-seat-size-small: 32px;  /* on phones */
-  --hero-seat-gap: 2px;
+  /* ---- Decorative seat map (events hero, login) ---- */
+  --deco-seat-size: 48px;        /* pixel seats, shown at their own size */
+  --deco-seat-size-small: 32px;  /* on phones */
+  --deco-seat-gap: 2px;
 
   /* ---- Event cards ---- */
   --card-lift: -4px;             /* hover: the card moves up this much */

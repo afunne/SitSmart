@@ -24,23 +24,26 @@
 
 /* The logo sits straight on the header, like in the design.
    The image has wide empty margins; .logo-crop shows only the wordmark
-   (x 443–1325, y 140–428 of the 1640×664 file) at 44/288 scale, so it is 44px high. */
+   (x 443–1325, y 140–428 of the 1640×664 file, so 882×288) scaled to --logo-height.
+   Another page can show it bigger by setting --logo-height (the login page does). */
 .logo-plate {
   display: inline-flex;
 }
 
 .logo-crop {
+  --logo-height: 44px;
   position: relative;
-  width: 135px;
-  height: 44px;
+  display: block;
+  width: calc(var(--logo-height) * 882 / 288);
+  height: var(--logo-height);
   overflow: hidden;
 }
 
 .logo-crop img {
   position: absolute;
-  top: -21.4px;
-  left: -67.7px;
-  width: 250.6px;
+  top: calc(var(--logo-height) * -140 / 288);
+  left: calc(var(--logo-height) * -443 / 288);
+  width: calc(var(--logo-height) * 1640 / 288);
   max-width: none;
   height: auto;
 }

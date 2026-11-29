@@ -48,46 +48,19 @@
   gap: var(--space-3);
 }
 
-/* Seat map on a Deep Plum panel: 4 rows of 7 pixel seats with the stage under them. */
+/* The DecorativeSeatMap on a Deep Plum panel. */
 .events-hero-map {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--hero-seat-gap);
   padding: var(--space-6);
   background: var(--plum);
   border: 1px solid var(--royal);
   border-radius: var(--radius-5);
 }
 
-.events-hero-row {
-  display: flex;
-  gap: var(--hero-seat-gap);
-}
-
-.events-hero-seat,
-.events-hero-stage {
-  display: block;
-  image-rendering: pixelated;
-}
-
-.events-hero-seat {
-  width: var(--hero-seat-size);
-  height: var(--hero-seat-size);
-}
-
-/* As wide as a row of seats: 7 seats and 6 gaps. */
-.events-hero-stage {
-  width: calc(7 * var(--hero-seat-size) + 6 * var(--hero-seat-gap));
-  height: auto;
-  margin-top: var(--space-3);
-}
-
 /* Phones (below Radix's sm breakpoint): the map goes under the text, with smaller seats. */
 @media (max-width: 767px) {
   .events-hero {
-    --hero-seat-size: var(--hero-seat-size-small);
+    --deco-seat-size: var(--deco-seat-size-small);
   }
 
   .events-hero-inner {

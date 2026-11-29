@@ -2,24 +2,8 @@ import type { MouseEvent } from 'react'
 import { Button, Container, Heading, Text } from '@radix-ui/themes'
 import { Link as RouterLink } from 'react-router'
 import { useAuth } from '../auth/AuthContext.tsx'
+import DecorativeSeatMap from './DecorativeSeatMap.tsx'
 import './EventsHero.css'
-
-/** The pixel seat map's layout, back row first: F free, R reserved, M mine, S sold. */
-const SEAT_ROWS = ['FFRRFFF', 'FSSFMMF', 'FFFFFSF', 'SFFRFFF']
-
-const SEAT_IMAGES: Record<string, string> = {
-  F: '/img/seats/seat_red_free.gif',
-  R: '/img/seats/seat_red_reserved.gif',
-  M: '/img/seats/seat_red_mine.gif',
-}
-
-/** A sold seat shows the cat sitting in it; these take turns so the map looks varied. */
-const SOLD_CATS = ['black', 'ginger', 'grey', 'siamese', 'tabby', 'white']
-
-function seatImage(code: string, row: number, seat: number): string {
-  if (code === 'S') return `/img/seats/seat_red_sold_${SOLD_CATS[(seat * 5 + row * 3) % SOLD_CATS.length]}.gif`
-  return SEAT_IMAGES[code]
-}
 
 interface EventsHeroProps {
   /** id of the element "Vaata üritusi" scrolls to; it should be focusable (tabIndex={-1}). */
@@ -70,17 +54,7 @@ export default function EventsHero({ listId }: EventsHeroProps) {
             </div>
           </div>
 
-          {/* Decorative: the pictures say nothing the text doesn't. */}
-          <div className="events-hero-map" aria-hidden="true">
-            {SEAT_ROWS.map((row, r) => (
-              <div key={r} className="events-hero-row">
-                {[...row].map((code, s) => (
-                  <img key={s} src={seatImage(code, r, s)} alt="" width={48} height={48} className="events-hero-seat" />
-                ))}
-              </div>
-            ))}
-            <img src="/img/stage/front_theatre_240px.gif" alt="" width={240} height={60} className="events-hero-stage" />
-          </div>
+          <DecorativeSeatMap className="events-hero-map" />
         </div>
       </Container>
     </section>
