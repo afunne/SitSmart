@@ -1,28 +1,102 @@
-/* Big code field: easy to read and tap on a phone at the door. */
-.checkin-code {
-  flex: 1;
-  min-width: 0;
+/* Ticket check at the door (Controller.tsx): made for a phone held in one hand. */
+
+.checkin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.checkin-code input {
-  font-size: 22px;
-  letter-spacing: 0.08em;
+/* Lavender on Ink Purple: 12.0:1. */
+.checkin-eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
+  color: var(--lavender);
 }
 
-.checkin-form {
-  margin-bottom: var(--space-3);
+.checkin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.checkin-scan-button {
-  width: 100%;
-  margin-bottom: var(--space-4);
+.checkin-label {
+  font-size: 13px;
+  color: var(--lavender);
+}
+
+/* Native select: the phone's own picker is the easiest to use at the door.
+   Border 4.80:1 on Ink Purple. */
+.checkin-select {
+  appearance: auto;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--plum);
+  color: var(--off-white);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.checkin-select:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
+
+/* ---- Camera ---- */
+
+.checkin-camera {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 16px 16px;
+  background: var(--plum);
+  border: 1px solid var(--royal);
+  border-radius: 16px;
+}
+
+/* Where to hold the QR code: four Light Ruby corners and a Rose Ruby scan line. */
+.checkin-frame {
+  position: relative;
+  width: 150px;
+  height: 150px;
+}
+
+.checkin-corner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border: 0 solid var(--ruby);
+}
+
+.checkin-corner--tl { top: 0; left: 0; border-top-width: 4px; border-left-width: 4px; border-top-left-radius: 8px; }
+.checkin-corner--tr { top: 0; right: 0; border-top-width: 4px; border-right-width: 4px; border-top-right-radius: 8px; }
+.checkin-corner--bl { bottom: 0; left: 0; border-bottom-width: 4px; border-left-width: 4px; border-bottom-left-radius: 8px; }
+.checkin-corner--br { bottom: 0; right: 0; border-bottom-width: 4px; border-right-width: 4px; border-bottom-right-radius: 8px; }
+
+.checkin-frame-line {
+  position: absolute;
+  top: 74px;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  background: var(--rose);
+}
+
+/* Lavender on Deep Plum: 10.8:1. */
+.checkin-camera-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--lavender);
 }
 
 .checkin-scanner {
   width: 100%;
-  margin-bottom: var(--space-4);
   border-radius: 8px;
   overflow: hidden;
   background: #000;
@@ -33,43 +107,125 @@
   width: 100% !important; /* html5-qrcode sets an inline pixel width */
 }
 
-/* Result: full-width colored panel. Ink text on all three backgrounds (≥ 4.5:1), and an icon
-   plus a word in each, so the result doesn't rely on color alone. */
+/* ---- Code ---- */
+
+/* Field and button in one row, the button lined up with the field (not the label). */
+.checkin-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.checkin-code-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.checkin-code input {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---- Result ---- */
+
+/* Ink Purple text on all three backgrounds (at least 4.5:1); an icon and a word in each,
+   so the result doesn't rely on color alone. */
 .checkin-result {
-  padding: var(--space-5);
-  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 16px;
   color: var(--ink);
 }
 
 .checkin-result p {
-  margin: 0 0 var(--space-1);
+  margin: 0;
+}
+
+/* The icon in a dark circle, in the card's own color. */
+.checkin-result-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--ink);
+  font-size: 26px;
+}
+
+.checkin-result-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .checkin-result-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   font-family: var(--font-heading);
-  font-size: 36px;
-  font-weight: 700;
-  line-height: 1.1;
-  margin-bottom: var(--space-3) !important;
-}
-
-.checkin-result-code {
-  margin-top: var(--space-3) !important;
-  letter-spacing: 0.08em;
-  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .checkin-result--allowed {
   background: var(--success);
 }
 
+.checkin-result--allowed .checkin-result-icon {
+  color: var(--success);
+}
+
 .checkin-result--used {
   background: var(--error);
 }
 
+.checkin-result--used .checkin-result-icon {
+  color: var(--error);
+}
+
 .checkin-result--unknown {
   background: var(--seat-reserved);
+}
+
+.checkin-result--unknown .checkin-result-icon {
+  color: var(--seat-reserved);
+}
+
+/* ---- Counters ---- */
+
+.checkin-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+/* The number above its label, though the label comes first in the HTML (dt before dd). */
+.checkin-count {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  padding: 10px;
+  background: var(--plum);
+  border: 1px solid var(--royal);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.checkin-count dd {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.checkin-count dt {
+  font-size: 12px;
+  color: var(--lavender);
 }
