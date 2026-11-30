@@ -18,7 +18,8 @@
   --off-white: #FBF7FC;    /* text on dark backgrounds */
   --lavender: #D9CCE6;     /* secondary text on dark backgrounds: 10.8:1 on Deep Plum */
 
-  --border-strong: #8E7AA8; /* borders that must be visible */
+  --border-strong: #8E7AA8; /* borders that must be visible; only 4.33:1 on Deep Plum, so not for text */
+  --text-muted: #B3A1CC;    /* muted text: 7.0:1 on Deep Plum, 7.8:1 on Ink Purple, 5.1:1 on Royal Purple */
 
   /* ---- Seat states ---- */
   --seat-free: #4CC38A;
@@ -63,6 +64,19 @@ body {
    whole multiple of their size, e.g. a 48 px GIF at 96 px. */
 .pixelated {
   image-rendering: pixelated;
+}
+
+/* ---- Focus: 2px Rose Ruby, 2px outside, on everything that takes keyboard focus ----
+   :where() keeps this at zero specificity, so a component can still draw its own ring (Radix text
+   fields draw it on their wrapper, see radix-overrides.css). Rose Ruby is at least 5.4:1 on every
+   dark surface. tabindex="-1" targets (headings and <main> that focus is moved to) get no ring. */
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
+
+[tabindex='-1']:focus {
+  outline: none;
 }
 
 /* A plain text link (e.g. "Tagasi üritustele") that is a 44px tap target on phones. */

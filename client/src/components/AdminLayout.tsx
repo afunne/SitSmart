@@ -1,5 +1,6 @@
 import { NavLink, Outlet, Link as RouterLink, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext.tsx'
+import SkipLink, { MAIN_ID } from './SkipLink.tsx'
 import './AdminLayout.css'
 
 const adminItems = [
@@ -27,6 +28,7 @@ export default function AdminLayout() {
 
   return (
     <div className="admin-layout">
+      <SkipLink />
       <aside className="admin-sidebar">
         <div className="admin-brand">
           {/* Back to the public site. */}
@@ -55,7 +57,8 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      <main className="admin-main">
+      {/* tabIndex -1: the skip link moves focus here. */}
+      <main id={MAIN_ID} tabIndex={-1} className="admin-main">
         <Outlet />
       </main>
     </div>

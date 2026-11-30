@@ -1,5 +1,7 @@
-import type { SeatDto, SeatState } from '../api/types.ts'
-import { rowLabel } from '../utils/format.ts'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { VisuallyHidden } from '@radix-ui/themes'
+import type { SeatDto } from '../api/types.ts'
+import { SEAT_STATE_TEXT, rowLabel, seatName } from '../utils/format.ts'
 import '../styles/seatmap.css'
 
 const SEAT_IMG = '/img/seats'
@@ -15,11 +17,14 @@ const CATS = ['white', 'siamese', 'grey', 'ginger', 'black', 'tabby'] as const
 /** Rows 1–2 (A and B) are the royal seats. */
 const ROYAL_ROWS = 2
 
-const STATE_TEXT: Record<SeatState, string> = {
-  Free: 'vaba',
-  Mine: 'sinu valik',
-  Reserved: 'broneeritud',
-  Sold: 'müüdud',
+const HINT_ID = 'seatmap-hint'
+
+/** Arrow keys: the step they take through the grid, as [rows, seats] in screen order. */
+const ARROW_STEPS: Record<string, [number, number]> = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
 }
 
 interface SeatMapProps {
@@ -82,32 +87,90 @@ export default function SeatMap({
   const rowNumbers = Array.from({ length: rows }, (_, i) => rows - i)
   const seatNumbers = Array.from({ length: seatsPerRow }, (_, i) => i + 1)
 
+  // The seats in screen order; null where a hall has no seat at that spot.
+  const grid = rowNumbers.map((row) => seatNumbers.map((number) => byPosition.get(`${row}-${number}`) ?? null))
+
+  // Roving tabindex: Tab reaches only one seat (the last one focused, at first the first free one),
+  // the arrow keys move between seats. Taken seats can be focused too, so the whole hall can be
+  // explored, but they don't react to Enter/Space or a click.
+  const [activeId, setActiveId] = useState<number | null>(null)
+  const firstSeat = seats.find((s) => s.state === 'Free') ?? grid.flat().find((s) => s !== null)
+  const tabStopId = activeId !== null && seats.some((s) => s.seatId === activeId) ? activeId : firstSeat?.seatId
+  const seatButtons = useRef(new Map<number, HTMLButtonElement>())
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const from = Number((e.target as HTMLElement).dataset.seatId)
+    if (!from) return
+    let r = grid.findIndex((row) => row.some((s) => s?.seatId === from))
+    if (r < 0) return
+    let c = grid[r].findIndex((s) => s?.seatId === from)
+
+    let target: SeatDto | null = null
+    const step = ARROW_STEPS[e.key]
+    if (step) {
+      // Skips spots without a seat; stays put at the edge of the hall.
+      for (r += step[0], c += step[1]; r >= 0 && r < grid.length && c >= 0 && c < seatsPerRow; r += step[0], c += step[1]) {
+        if (grid[r][c]) {
+          target = grid[r][c]
+          break
+        }
+      }
+    } else if (e.key === 'Home') {
+      target = grid[r].find((s) => s !== null) ?? null
+    } else if (e.key === 'End') {
+      target = grid[r].findLast((s) => s !== null) ?? null
+    } else {
+      return
+    }
+
+    e.preventDefault() // no page scrolling
+    if (target) seatButtons.current.get(target.seatId)?.focus() // onFocus moves the tab stop
+  }
+
   return (
     <div className="seatmap">
+      <VisuallyHidden id={HINT_ID}>
+        Liigu kohtade vahel nooleklahvidega. Enter või tühik valib koha või tühistab sinu valiku.
+      </VisuallyHidden>
       <div className="seatmap-scroll">
-        <div className="seatmap-hall" role="group" aria-label="Saaliplaan">
-          {rowNumbers.map((row) => {
+        <div
+          className="seatmap-hall"
+          role="group"
+          aria-label="Saaliplaan"
+          aria-describedby={HINT_ID}
+          onKeyDown={handleKeyDown}
+        >
+          {rowNumbers.map((row, r) => {
             const label = rowLabel(row)
             return (
               <div key={row} className="seatmap-row">
                 {/* Hidden from screen readers: every seat's own label already names the row. */}
                 <span className="seatmap-row-label" aria-hidden="true">{label}</span>
-                {seatNumbers.map((number) => {
-                  const seat = byPosition.get(`${row}-${number}`)
+                {grid[r].map((seat, c) => {
                   if (!seat) {
-                    return <span key={number} className="seat seat--empty" />
+                    return <span key={c} className="seat seat--empty" />
                   }
 
                   const taken = seat.state === 'Reserved' || seat.state === 'Sold'
                   const changed = changedSeatIds?.has(seat.seatId) ?? false
                   return (
                     <button
-                      key={number}
+                      key={seat.seatId}
+                      ref={(el) => {
+                        if (el) seatButtons.current.set(seat.seatId, el)
+                        else seatButtons.current.delete(seat.seatId)
+                      }}
                       type="button"
+                      data-seat-id={seat.seatId}
                       className={changed ? 'seat seat--changed' : 'seat'}
-                      disabled={taken}
-                      aria-label={`Rida ${label}, koht ${number}, ${STATE_TEXT[seat.state]}`}
-                      onClick={() => onSeatClick(seat)}
+                      tabIndex={seat.seatId === tabStopId ? 0 : -1}
+                      // aria-disabled, not disabled: taken seats stay focusable for the arrow keys.
+                      aria-disabled={taken || undefined}
+                      // A toggle on free seats and ours: pressed = held by me.
+                      aria-pressed={taken ? undefined : seat.state === 'Mine'}
+                      aria-label={`${seatName(seat.row, seat.number)}, ${SEAT_STATE_TEXT[seat.state]}`}
+                      onFocus={() => setActiveId(seat.seatId)}
+                      onClick={() => { if (!taken) onSeatClick(seat) }}
                     >
                       <img src={seatImage(seat)} alt="" width={48} height={48} draggable={false} />
                     </button>

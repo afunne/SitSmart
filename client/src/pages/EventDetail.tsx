@@ -32,7 +32,7 @@ import ErrorCallout from '../components/ErrorCallout.tsx'
 import SeatMap from '../components/SeatMap.tsx'
 import { useSeatSocket, type SeatMessage } from '../hooks/useSeatSocket.ts'
 import { defaultEventImage } from '../utils/defaultEventImage.ts'
-import { formatLongDateTime, formatPrice, rowLabel } from '../utils/format.ts'
+import { SEAT_STATE_TEXT, formatLongDateTime, formatPrice, rowLabel, seatName } from '../utils/format.ts'
 import './EventDetail.css'
 
 /** Same as ReservationService.MaxActiveReservationsPerUser in the API (counted across all events). */
@@ -49,6 +49,39 @@ const SOCKET_SEAT_STATE: Record<SeatMessage['type'], SeatState> = {
 
 /** How long a seat changed by someone else pulses: .seat--changed runs 3 × 600 ms. */
 const PULSE_MS = 1800
+
+/** The hold timer turns urgent (and is announced once) this long before the hold runs out. */
+const HOLD_WARNING_MS = 60_000
+
+/** Announcements this close together are read as one, so a burst of seat changes isn't cut off. */
+const ANNOUNCE_JOIN_MS = 1500
+
+/**
+ * The page's one polite live region: seat changes by other buyers and the 1-minute hold warning.
+ * Each message gets a new key, so the same text twice in a row is still read out.
+ */
+function useAnnouncer() {
+  const [message, setMessage] = useState<{ id: number; text: string; at: number } | null>(null)
+
+  const announce = useCallback((text: string) => {
+    const at = Date.now()
+    setMessage((prev) => ({
+      id: (prev?.id ?? 0) + 1,
+      text: prev && at - prev.at < ANNOUNCE_JOIN_MS ? `${prev.text} ${text}` : text,
+      at,
+    }))
+  }, [])
+
+  const region = (
+    <VisuallyHidden asChild>
+      <div aria-live="polite" aria-atomic="true">
+        {message && <p key={message.id}>{message.text}</p>}
+      </div>
+    </VisuallyHidden>
+  )
+
+  return { announce, region }
+}
 
 /** 272_000 → "04:32". Rounds up, so the display reaches 00:00 exactly when the hold expires. */
 function formatCountdown(ms: number): string {
@@ -176,12 +209,19 @@ export default function EventDetail() {
 
   const earliestExpiry = selected.length > 0 ? Math.min(...selected.map((r) => Date.parse(r.expiresAt))) : null
   const [now, setNow] = useState(() => Date.now())
+  const { announce, region: liveRegion } = useAnnouncer()
+  // The expiry the 1-minute warning was last announced for, so each hold is warned about once.
+  const warnedExpiry = useRef<number | null>(null)
 
   useEffect(() => {
     if (earliestExpiry === null) return
     const tick = () => {
       const current = Date.now()
       setNow(current)
+      if (current >= earliestExpiry - HOLD_WARNING_MS && current < earliestExpiry && warnedExpiry.current !== earliestExpiry) {
+        warnedExpiry.current = earliestExpiry
+        announce('Broneeringu aeg lõpeb vähem kui minuti pärast. Osta kohad enne, kui need vabastatakse.')
+      }
       // At 0: drop the expired holds and reload. Seats held later stay selected (the server
       // still holds them), and the countdown moves on to the next one. If the server's clock
       // is a bit behind and still returns the hold, the next tick simply tries again.
@@ -195,7 +235,7 @@ export default function EventDetail() {
     tick() // `now` may be stale if no countdown was running
     const timer = window.setInterval(tick, 1000)
     return () => window.clearInterval(timer)
-  }, [earliestExpiry, resync])
+  }, [earliestExpiry, resync, announce])
 
   const remainingMs = earliestExpiry === null ? null : Math.max(0, earliestExpiry - now)
 
@@ -332,8 +372,11 @@ export default function EventDetail() {
     if (message.type === 'SeatReserved' && current.state === 'Mine') return
 
     updateSeat(message.seatId, state, { keepMine: message.type === 'SeatReserved' })
-    // Our own seat being sold or expiring isn't someone else's change, so it doesn't pulse.
-    if (current.state !== 'Mine') pulse(message.seatId)
+    // Our own seat being sold or expiring isn't someone else's change, so it neither pulses nor is announced.
+    if (current.state !== 'Mine') {
+      pulse(message.seatId)
+      announce(`${seatName(current.row, current.number)} on nüüd ${SEAT_STATE_TEXT[state]}.`)
+    }
   }
 
   /** Changes made while offline were missed, so the seats (and a buyer's holds) are fetched again. */
@@ -359,6 +402,7 @@ export default function EventDetail() {
       <Container size="4" px="4">
         <Section size="2">
           <Box mb="4">{backLink}</Box>
+          <Heading as="h1" size="8" mb="4">Üritust ei õnnestunud avada</Heading>
           <ErrorCallout message={error} />
         </Section>
       </Container>
@@ -394,12 +438,18 @@ export default function EventDetail() {
             ) : (
               <>
                 <Skeleton className="event-detail-image" />
-                <Skeleton width="80%" height="36px" />
+                {/* The page's h1 is there while loading too; screen readers hear what is coming. */}
+                <Heading as="h1" size="8" className="event-detail-title">
+                  <VisuallyHidden>Laen üritust…</VisuallyHidden>
+                  <Skeleton width="80%" height="36px" />
+                </Heading>
                 <Skeleton width="70%" height="18px" />
                 <Skeleton width="60%" height="18px" />
               </>
             )}
           </div>
+
+          {liveRegion}
 
           <section className="event-detail-seats" aria-labelledby="seats-heading">
             <div className="event-detail-seats-header">
@@ -475,7 +525,7 @@ export default function EventDetail() {
                         <span
                           role="timer"
                           aria-label={`Aega jäänud ${formatCountdown(remainingMs)}`}
-                          className={remainingMs <= 60_000 ? 'hold-timer hold-timer--urgent' : 'hold-timer'}
+                          className={remainingMs <= HOLD_WARNING_MS ? 'hold-timer hold-timer--urgent' : 'hold-timer'}
                         >
                           <i className="ti ti-clock" aria-hidden="true" />
                           {formatCountdown(remainingMs)}

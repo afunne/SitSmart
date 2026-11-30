@@ -116,6 +116,7 @@ export default function Events() {
           {events?.length === 0 && (
             <EmptyState
               image="/img/seats/seat_red_free.gif"
+              headingAs="h3"
               title="Üritusi pole"
               text="Praegu pole ühtegi eelseisvat üritust."
             />

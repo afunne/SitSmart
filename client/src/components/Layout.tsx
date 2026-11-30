@@ -3,6 +3,7 @@ import { Container } from '@radix-ui/themes'
 import { NavLink, Outlet, Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import type { Role } from '../api/types.ts'
 import { useAuth } from '../auth/AuthContext.tsx'
+import SkipLink, { MAIN_ID } from './SkipLink.tsx'
 import './Layout.css'
 
 interface NavItem {
@@ -61,6 +62,7 @@ export default function Layout() {
 
   return (
     <>
+      <SkipLink />
       <header className="site-header" onKeyDown={handleHeaderKeyDown}>
         <Container size="4" px="4">
           <div className="site-header-bar">
@@ -132,7 +134,8 @@ export default function Layout() {
         )}
       </header>
 
-      <main>
+      {/* tabIndex -1: the skip link moves focus here. */}
+      <main id={MAIN_ID} tabIndex={-1}>
         <Outlet />
       </main>
     </>

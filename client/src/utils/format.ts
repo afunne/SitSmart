@@ -1,5 +1,7 @@
 // Display formatting and <input type="datetime-local"> conversion, in Estonian locale.
 
+import type { SeatState } from '../api/types.ts'
+
 const dateTimeFormat = new Intl.DateTimeFormat('et-EE', { dateStyle: 'medium', timeStyle: 'short' })
 const priceFormat = new Intl.NumberFormat('et-EE', { style: 'currency', currency: 'EUR' })
 
@@ -73,6 +75,19 @@ export function rowLabel(row: number): string {
     label = String.fromCharCode(65 + ((n - 1) % 26)) + label
   }
   return label
+}
+
+/** A seat's state in words, for its aria-label and for live announcements. */
+export const SEAT_STATE_TEXT: Record<SeatState, string> = {
+  Free: 'vaba',
+  Mine: 'sinu valik',
+  Reserved: 'broneeritud',
+  Sold: 'müüdud',
+}
+
+/** "Rida C, koht 5": how a seat is named to screen readers (the same row letter as on screen). */
+export function seatName(row: number, number: number): string {
+  return `Rida ${rowLabel(row)}, koht ${number}`
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')

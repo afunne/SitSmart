@@ -24,7 +24,7 @@
   --mauve-8: #A592C0;
   --mauve-9: var(--border-strong);
   --mauve-10: #A592C0;
-  --mauve-11: #B3A1CC;              /* muted text: 7.00:1 on Plum, 5.11:1 on Royal */
+  --mauve-11: var(--text-muted);    /* muted text: 7.00:1 on Plum, 5.11:1 on Royal */
   --mauve-12: var(--off-white);
 
   --mauve-a1: color-mix(in srgb, #C9BBDD 2%, transparent);
@@ -37,7 +37,7 @@
   --mauve-a8: #A592C0;
   --mauve-a9: color-mix(in srgb, #C9BBDD 45%, transparent);
   --mauve-a10: #A592C0;             /* input placeholders: 6.52:1 on Ink */
-  --mauve-a11: #B3A1CC;
+  --mauve-a11: var(--text-muted);
   --mauve-a12: var(--off-white);
 
   --mauve-contrast: var(--ink);
@@ -102,9 +102,14 @@
   --focus-8: var(--rose);
 }
 
-/* Buttons and cards: draw the ring outside with a 2px offset (Radix insets it on some variants). */
+/* Buttons, cards, links and fields: draw the ring outside with a 2px offset (Radix insets it by 1px
+   on fields and some button variants). Text fields and text areas draw it on their wrapper. */
 .radix-themes .rt-BaseButton:focus-visible,
-.radix-themes .rt-Card:focus-visible {
+.radix-themes .rt-Card:focus-visible,
+.radix-themes .rt-Link:focus-visible,
+.radix-themes .rt-SelectTrigger:focus-visible,
+.radix-themes .rt-TextFieldRoot:focus-within,
+.radix-themes .rt-TextAreaRoot:focus-within {
   outline: 2px solid var(--rose);
   outline-offset: 2px;
 }

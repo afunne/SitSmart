@@ -32,7 +32,8 @@ export default function EventCard({ event }: { event: EventDto }) {
 
       <div className="event-card-body">
         {/* TODO(#40): type label (KONTSERT / TEATER / STAND-UP / FILM) once the API returns the hall type. */}
-        <h2 className="event-card-title">{event.name}</h2>
+        {/* h3: the cards sit under the page's "Tulevased üritused" h2. */}
+        <h3 className="event-card-title">{event.name}</h3>
         <p className="event-card-meta">
           {/* "L 19:00" on screen; the badge and this short form say the date only visually,
               so screen readers get the full date instead. */}
