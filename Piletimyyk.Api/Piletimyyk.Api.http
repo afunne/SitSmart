@@ -75,6 +75,40 @@ Authorization: Bearer {{loginBuyer.response.body.$.token}}
 # Expected: 401
 GET {{host}}/api/auth/me
 
+### Register a new buyer (random e-mail, so the file can be run again)
+# Expected: 201 (token right away, role Buyer)
+# @name register
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "uus{{$randomInt 100000 999999}}@sitsmart.ee", "password": "Uus12345", "confirmPassword": "Uus12345" }
+
+### The new account works: who am I
+# Expected: 200 (the new e-mail, role Buyer)
+GET {{host}}/api/auth/me
+Authorization: Bearer {{register.response.body.$.token}}
+
+### The new account can log in
+# Expected: 200
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "{{register.response.body.$.email}}", "password": "Uus12345" }
+
+### Register the same e-mail again (in upper case: e-mails are compared without case)
+# Expected: 409 ("See e-post on juba kasutusel.")
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "  BUYER@SITSMART.EE ", "password": "Uus12345", "confirmPassword": "Uus12345" }
+
+### Register with a short password, a bad e-mail and passwords that don't match
+# Expected: 400 ("errors" has a message for email, password and confirmPassword)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "pole-e-post", "password": "abc", "confirmPassword": "abd" }
+
 
 ### ===== 2. Admin: halls =====
 

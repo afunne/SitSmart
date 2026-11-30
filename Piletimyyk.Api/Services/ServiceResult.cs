@@ -69,6 +69,10 @@ public class ServiceResult<T> : ServiceResult
     public static ServiceResult<T> Ok(T value) => new(true, value, null, null);
     public new static ServiceResult<T> NotFound(string error) => new(false, default, error, ServiceErrorType.NotFound);
     public new static ServiceResult<T> Validation(string error) => new(false, default, error, ServiceErrorType.Validation);
+
+    // Validation with extra fields for the client (e.g. per-field messages); see ServiceResult.ErrorData.
+    public static ServiceResult<T> Validation(string error, IReadOnlyDictionary<string, object?> errorData) =>
+        new(false, default, error, ServiceErrorType.Validation, errorData);
     public new static ServiceResult<T> Conflict(string error) => new(false, default, error, ServiceErrorType.Conflict);
 
     // Conflict with extra fields for the client; see ServiceResult.ErrorData.

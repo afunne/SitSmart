@@ -214,6 +214,7 @@ pane nii `Piletimyyk.Api` kui ka `Piletimyyk.Worker` olekusse _Start_. Frontendi
 
 | Meetod   | Tee                                  | Roll             | Mida teeb                                               |
 | -------- | ------------------------------------ | ---------------- | ------------------------------------------------------- |
+| `POST`   | `/api/auth/register`                 | kõik             | Uus ostja konto (alati Buyer), tagastab kohe JWT (409, kui e-post on kasutusel) |
 | `POST`   | `/api/auth/login`                    | kõik             | Sisselogimine, tagastab JWT                             |
 | `GET`    | `/api/auth/me`                       | sisse logitud    | Sisse logitud kasutaja e-post ja roll                   |
 | `GET`    | `/api/halls`                         | Admin            | Kõik saalid                                             |
@@ -480,6 +481,7 @@ projects_ and set both `Piletimyyk.Api` and `Piletimyyk.Worker` to _Start_. Run 
 
 | Method   | Path                                 | Role           | What it does                                                |
 | -------- | ------------------------------------ | -------------- | ----------------------------------------------------------- |
+| `POST`   | `/api/auth/register`                 | anyone         | New buyer account (always Buyer), returns a JWT right away (409 if the email is taken) |
 | `POST`   | `/api/auth/login`                    | anyone         | Log in, returns a JWT                                       |
 | `GET`    | `/api/auth/me`                       | logged in      | The logged-in user's email and role                         |
 | `GET`    | `/api/halls`                         | Admin          | All halls                                                   |
