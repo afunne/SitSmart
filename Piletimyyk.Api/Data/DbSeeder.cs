@@ -55,8 +55,9 @@ public static class DbSeeder
         await db.SaveChangesAsync();
     }
 
-    /* Four halls (one of each type), ten events over the next three weeks plus one that is over,
-       sold tickets with different fill levels, and a few long seat holds. */
+    /* Four halls (one of each type), nine events over the next three weeks, one that is over and
+       one today (for the check-in demo), sold tickets with different fill levels, and a few long
+       seat holds. */
     private static async Task SeedEventsAsync(AppDbContext db)
     {
         if (await db.Halls.AnyAsync())
@@ -133,14 +134,67 @@ public static class DbSeeder
             events.Add((ev, item.Hall, item.Fill));
         }
 
+        var todayEvent = new Event
+        {
+            Name = "Stand-up: täna õhtul",
+            Description = "Tänane stand-up õhtu Komöödiaklubis. Selle ürituse piletitega saab sissepääsu kontrolli kohe proovida.",
+            StartTime = TodayDemoStart(tallinn, now),
+            Price = 12.00m
+        };
+        comedyClub.Events.Add(todayEvent);
+
         db.Halls.AddRange(bigHall, smallHall, cinema, comedyClub);
 
         if (buyers.Count == 2)
         {
             AddTicketsAndHolds(db, events, buyers[BuyerEmail], buyers[Buyer2Email], now);
+            AddTodayTickets(db, todayEvent, comedyClub, buyers[BuyerEmail], buyers[Buyer2Email], now);
         }
 
         await db.SaveChangesAsync();
+    }
+
+    /* The check-in demo event: about an hour after seeding (rounded down to 5 minutes, so the
+       doors, 60 minutes before the start, are already open), but at the latest 23:59 Tallinn time,
+       so it is still today there.
+       "Today" is fixed when the database is seeded: delete sitsmart.db before a demo on another
+       day (or drop the tables on the server) to get an event for that day. */
+    private static DateTime TodayDemoStart(TimeZoneInfo tallinn, DateTime utcNow)
+    {
+        var start = utcNow.AddHours(1);
+        start = new DateTime(start.Year, start.Month, start.Day, start.Hour, start.Minute / 5 * 5, 0, DateTimeKind.Utc);
+
+        var localToday = TimeZoneInfo.ConvertTimeFromUtc(utcNow, tallinn).Date;
+        var lastMinuteLocal = DateTime.SpecifyKind(localToday.AddDays(1).AddMinutes(-1), DateTimeKind.Unspecified);
+        var lastMinute = TimeZoneInfo.ConvertTimeToUtc(lastMinuteLocal, tallinn);
+
+        return start < lastMinute ? start : lastMinute;
+    }
+
+    /* Unused tickets for the event today: buyer@ has four seats together (shown green at the
+       door), buyer2@ has a few more, so the controller's counters aren't empty. */
+    private static void AddTodayTickets(AppDbContext db, Event ev, Hall hall, User buyer, User buyer2, DateTime now)
+    {
+        (int Row, int Number, User Owner)[] seats =
+        {
+            (3, 4, buyer), (3, 5, buyer), (3, 6, buyer), (3, 7, buyer),
+            (2, 8, buyer2), (2, 9, buyer2), (5, 1, buyer2), (5, 2, buyer2), (5, 3, buyer2)
+        };
+
+        var codeGenerator = new TicketCodeGenerator();
+
+        foreach (var (row, number, owner) in seats)
+        {
+            db.Tickets.Add(new Ticket
+            {
+                Code = codeGenerator.Generate(),
+                Event = ev,
+                Seat = hall.Seats.Single(s => s.Row == row && s.Number == number),
+                User = owner,
+                Price = ev.Price,
+                PurchasedAt = now.AddDays(-1)
+            });
+        }
     }
 
     /* Sold tickets for every event and a few holds for buyer2@. Seats are shuffled once per event,
