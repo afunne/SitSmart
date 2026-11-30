@@ -170,6 +170,64 @@
   color: var(--lavender);
 }
 
+/* ---- Phones ---- */
+
+@media (max-width: 767px) {
+  /* Number cards two per row; a long sum wraps instead of overflowing the card. */
+  .stats-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .stats-card {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .stats-card-value {
+    font-size: 22px;
+    overflow-wrap: anywhere;
+  }
+
+  /* The bars fit the width: the name on its own line, then the bar, % and count. */
+  .fill-rows {
+    min-width: 0;
+    gap: 16px;
+  }
+
+  .fill-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'name name name'
+      'bar percent count';
+    gap: 6px 10px;
+  }
+
+  .fill-row-name {
+    grid-area: name;
+  }
+
+  .fill-bar {
+    grid-area: bar;
+  }
+
+  .fill-row-percent {
+    grid-area: percent;
+  }
+
+  .fill-row-count {
+    grid-area: count;
+    font-size: 13px;
+  }
+
+  /* The event name in a table row is the button that picks it: 44px tall to tap. */
+  .stats-row-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 @media print {
   .fill-swatch,
   .fill-bar,

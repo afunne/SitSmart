@@ -155,3 +155,47 @@
   background: var(--ruby);
   color: var(--ink);
 }
+
+/* ---- Phones ---- */
+
+@media (max-width: 767px) {
+  /* The bar sticks to the bottom of the screen while the seat map is in view, with the held seats
+     (one row that scrolls sideways) above the timer, total and button. The safe-area inset keeps
+     it clear of the iPhone home bar. */
+  .event-detail .selection-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 12px;
+    --base-card-padding-bottom: calc(var(--card-padding) + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.4);
+  }
+
+  .selection-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-block: 2px; /* room for the focus ring */
+    scrollbar-width: thin;
+  }
+
+  .selection-chip {
+    flex: none;
+  }
+
+  .selection-bar-actions {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  /* The button takes the rest of the row. */
+  .selection-bar-actions .rt-Button {
+    flex: 1;
+  }
+
+  .selection-total {
+    font-size: 22px;
+  }
+}

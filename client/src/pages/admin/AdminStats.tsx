@@ -123,6 +123,7 @@ export default function AdminStats() {
                           <Link asChild weight={selected ? 'bold' : 'medium'} highContrast={selected}>
                             <button
                               type="button"
+                              className="stats-row-button"
                               aria-pressed={selected}
                               style={{ background: 'none', border: 0, padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
                             >
@@ -247,7 +248,7 @@ function FillByEvent({ stats, eventsById }: FillByEventProps) {
 function StatsTable({ children }: { children: ReactNode }) {
   return (
     // minWidth 0 lets the table scroll sideways inside the grid on narrow screens.
-    <Table.Root variant="surface" style={{ minWidth: 0 }}>
+    <Table.Root variant="surface" className="admin-table" style={{ minWidth: 0 }}>
       <Table.Header>
         <Table.Row>
           <Table.ColumnHeaderCell>Üritus</Table.ColumnHeaderCell>

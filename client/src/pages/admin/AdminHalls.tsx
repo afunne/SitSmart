@@ -69,7 +69,7 @@ export default function AdminHalls() {
         ) : halls.length === 0 ? (
           <Text as="p" color="gray">Saale veel pole. Lisa esimene saal nupuga „Lisa saal“.</Text>
         ) : (
-          <Table.Root variant="surface">
+          <Table.Root variant="surface" className="admin-table">
             <Table.Header>
               <Table.Row>
                 {/* Fixed share, so the columns don't jump when a row switches to the rename field. */}

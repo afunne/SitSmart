@@ -7,3 +7,19 @@
 .events-list-heading:focus {
   outline: none;
 }
+
+/* Phones: the chips stay in one row and scroll sideways, out to the screen edges
+   (the Container's 16px padding), so a cut-off chip shows there is more. */
+@media (max-width: 767px) {
+  .category-filter {
+    overflow-x: auto;
+    margin-inline: calc(-1 * var(--space-4));
+    padding-inline: var(--space-4);
+    padding-block: 4px; /* room for the focus ring */
+    scrollbar-width: thin;
+  }
+
+  .category-filter > * {
+    flex: none;
+  }
+}

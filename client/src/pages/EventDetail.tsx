@@ -349,7 +349,7 @@ export default function EventDetail() {
   const { connected } = useSeatSocket(eventId, handleSeatMessage, handleReconnect)
 
   const backLink = (
-    <Link asChild size="2">
+    <Link asChild size="2" className="tap-target">
       <RouterLink to="/"><i className="ti ti-arrow-left" aria-hidden="true" /> Kõik üritused</RouterLink>
     </Link>
   )
@@ -415,8 +415,9 @@ export default function EventDetail() {
               )}
             </div>
 
-            {/* minWidth 0 lets a wide hall scroll inside the card instead of stretching the grid. */}
-            <Card size="3" style={{ minWidth: 0 }}>
+            {/* minWidth 0 lets a wide hall scroll inside the card instead of stretching the grid.
+                Less padding on phones, so more seats fit before it scrolls. */}
+            <Card size={{ initial: '1', sm: '3' }} style={{ minWidth: 0 }}>
               {data ? (
                 <SeatMap
                   rows={data.seatMap.rows}
@@ -433,8 +434,9 @@ export default function EventDetail() {
               )}
             </Card>
 
-            {/* Clicking a free seat already holds it, so the bar lists the held seats and buys them. */}
-            <Card size="3" asChild>
+            {/* Clicking a free seat already holds it, so the bar lists the held seats and buys them.
+                On phones it sticks to the bottom of the screen while the seat map scrolls past. */}
+            <Card size={{ initial: '2', sm: '3' }} asChild>
               <section className="selection-bar" aria-labelledby="selection-heading">
                 <div className="selection-bar-seats">
                   <Text as="p" size="2" id="selection-heading" className="selection-bar-label">Valitud kohad</Text>

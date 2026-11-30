@@ -24,7 +24,8 @@ const CATEGORIES = [
 
 function CategoryFilter() {
   return (
-    <Flex role="group" aria-label="Kategooria" gap="2" wrap="wrap">
+    // Phones: one row that scrolls sideways (Events.css); wider screens wrap.
+    <Flex role="group" aria-label="Kategooria" gap="2" wrap={{ initial: 'nowrap', sm: 'wrap' }} className="category-filter">
       {CATEGORIES.map(({ label, available }) => (
         <Button
           key={label}
@@ -82,7 +83,16 @@ export default function Events() {
       <EventsHero listId={LIST_ID} />
       <Container size="4" px="4">
         <Section size="2">
-          <Flex align="end" justify="between" gap="4" wrap="wrap" mb="5">
+          {/* Phones: heading above the chips, which then get the full width. */}
+          <Flex
+            direction={{ initial: 'column', sm: 'row' }}
+            align={{ initial: 'stretch', sm: 'end' }}
+            justify="between"
+            gap="4"
+            // nowrap on phones: a wrapping column would size to the chips' full width.
+            wrap={{ initial: 'nowrap', sm: 'wrap' }}
+            mb="5"
+          >
             {/* tabIndex -1: "Vaata üritusi" moves focus here. */}
             <Heading as="h2" size="7" id={LIST_ID} tabIndex={-1} className="events-list-heading">
               Tulevased üritused

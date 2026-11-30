@@ -1,5 +1,6 @@
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { Container } from '@radix-ui/themes'
-import { NavLink, Outlet, Link as RouterLink, useNavigate } from 'react-router'
+import { NavLink, Outlet, Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import type { Role } from '../api/types.ts'
 import { useAuth } from '../auth/AuthContext.tsx'
 import './Layout.css'
@@ -20,19 +21,47 @@ const navItems: NavItem[] = [
   { to: '/admin/stats', label: 'Statistika', roles: ['Admin'] },
 ]
 
+const MOBILE_MENU_ID = 'mobile-menu'
+
 export default function Layout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const visibleItems = navItems.filter(item => !item.roles || (user && item.roles.includes(user.role)))
 
+  // The phone menu remembers the page it was opened on, so it closes by itself on every
+  // navigation (a link in it, the logo, the back button) without an effect.
+  const [menuOpenAt, setMenuOpenAt] = useState<string | null>(null)
+  const menuOpen = menuOpenAt === location.key
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+
   const handleLogout = () => {
+    setMenuOpenAt(null)
     logout()
     navigate('/')
   }
 
+  // Escape closes the menu and puts focus back on the button that opened it.
+  const handleHeaderKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && menuOpen) {
+      setMenuOpenAt(null)
+      menuButtonRef.current?.focus()
+    }
+  }
+
+  const links = (className: string) => visibleItems.map(item => (
+    <li key={item.to}>
+      {/* NavLink marks the current page with aria-current="page"; the CSS styles
+          the active pill from that, so what is seen and what is announced match. */}
+      <NavLink to={item.to} end={item.to === '/'} className={className}>
+        {item.label}
+      </NavLink>
+    </li>
+  ))
+
   return (
     <>
-      <header className="site-header">
+      <header className="site-header" onKeyDown={handleHeaderKeyDown}>
         <Container size="4" px="4">
           <div className="site-header-bar">
             <RouterLink to="/" className="logo-plate">
@@ -41,19 +70,10 @@ export default function Layout() {
               </span>
             </RouterLink>
 
+            {/* Desktop: menu and account in the bar. Hidden under 768px, where the ☰ button takes over. */}
             <div className="site-header-right">
               <nav aria-label="Peamenüü">
-                <ul className="nav-list">
-                  {visibleItems.map(item => (
-                    <li key={item.to}>
-                      {/* NavLink marks the current page with aria-current="page"; the CSS styles
-                          the active pill from that, so what is seen and what is announced match. */}
-                      <NavLink to={item.to} end={item.to === '/'} className="nav-link">
-                        {item.label}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
+                <ul className="nav-list">{links('nav-link')}</ul>
               </nav>
 
               {user ? (
@@ -69,8 +89,47 @@ export default function Layout() {
                 </RouterLink>
               )}
             </div>
+
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="menu-button"
+              aria-label={menuOpen ? 'Sulge menüü' : 'Ava menüü'}
+              aria-expanded={menuOpen}
+              aria-controls={MOBILE_MENU_ID}
+              onClick={() => setMenuOpenAt(menuOpen ? null : location.key)}
+            >
+              <i className={menuOpen ? 'ti ti-x' : 'ti ti-menu-2'} aria-hidden="true" />
+            </button>
           </div>
         </Container>
+
+        {/* Phones: the same links, the e-mail and the account button, stacked under the bar.
+            CSS hides it from 768px up even if it was left open. */}
+        {menuOpen && (
+          <div id={MOBILE_MENU_ID} className="mobile-menu">
+            <Container size="4" px="4">
+              <nav aria-label="Peamenüü">
+                <ul className="mobile-nav-list">{links('mobile-nav-link')}</ul>
+              </nav>
+
+              {user ? (
+                <div className="mobile-account">
+                  <span className="header-email mobile-email">{user.email}</span>
+                  <button type="button" className="header-button header-button--outline" onClick={handleLogout}>
+                    Logi välja
+                  </button>
+                </div>
+              ) : (
+                <div className="mobile-account">
+                  <RouterLink to="/login" className="header-button header-button--primary">
+                    Logi sisse
+                  </RouterLink>
+                </div>
+              )}
+            </Container>
+          </div>
+        )}
       </header>
 
       <main>

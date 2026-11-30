@@ -229,3 +229,16 @@
   font-size: 12px;
   color: var(--lavender);
 }
+
+/* ---- Phones: everything full width ---- */
+
+@media (max-width: 767px) {
+  .checkin-camera .rt-Button {
+    width: 100%;
+  }
+
+  /* Field as tall as the 44px button beside it. */
+  .checkin-form .checkin-code {
+    --text-field-height: 44px;
+  }
+}

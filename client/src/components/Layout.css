@@ -135,7 +135,103 @@
 /* Plain links and buttons have no Radix focus ring, so give them one (Rose Ruby: 6.34:1 on Deep Plum). */
 .logo-plate:focus-visible,
 .nav-link:focus-visible,
-.header-button:focus-visible {
+.header-button:focus-visible,
+.menu-button:focus-visible,
+.mobile-nav-link:focus-visible {
   outline: 2px solid var(--rose);
   outline-offset: 2px;
+}
+
+/* ---- Phones: logo + ☰ button, the menu in a panel under the bar ---- */
+
+.menu-button,
+.mobile-menu {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .site-header-bar {
+    flex-wrap: nowrap;
+  }
+
+  .site-header-right {
+    display: none;
+  }
+
+  .menu-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--off-white);
+    font-size: 24px;
+    cursor: pointer;
+  }
+
+  .menu-button:hover {
+    background: var(--plum-raised);
+  }
+
+  .mobile-menu {
+    display: block;
+    padding: 0 0 16px;
+    border-top: 1px solid var(--royal);
+  }
+
+  .mobile-nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 8px 0 0;
+    list-style: none;
+  }
+
+  .mobile-nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--off-white);
+    text-decoration: none;
+  }
+
+  .mobile-nav-link:hover {
+    background: var(--plum-raised);
+  }
+
+  .mobile-nav-link[aria-current='page'] {
+    background: var(--plum-raised);
+    font-weight: 600;
+  }
+
+  .mobile-account {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .mobile-email {
+    padding: 6px 14px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Full width and at least 44px tall in the panel. */
+  .mobile-account .header-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
 }

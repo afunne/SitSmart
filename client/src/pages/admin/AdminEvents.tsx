@@ -94,7 +94,7 @@ export default function AdminEvents() {
         ) : events.length === 0 ? (
           <Text as="p" color="gray">Üritusi veel pole. Lisa esimene üritus nupuga „Lisa üritus“.</Text>
         ) : (
-          <Table.Root variant="surface">
+          <Table.Root variant="surface" className="admin-table">
             <Table.Header>
               <Table.Row>
                 <Table.ColumnHeaderCell>Nimi</Table.ColumnHeaderCell>

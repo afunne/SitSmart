@@ -8,7 +8,7 @@ export default function ForbiddenPage() {
       <Section size="2">
         <Heading as="h1" size="8" mb="2">Ligipääs keelatud</Heading>
         <Text as="p">
-          Sul pole selle lehe vaatamiseks õigusi. <Link asChild><RouterLink to="/">Tagasi üritustele</RouterLink></Link>
+          Sul pole selle lehe vaatamiseks õigusi. <Link asChild className="tap-target"><RouterLink to="/">Tagasi üritustele</RouterLink></Link>
         </Text>
       </Section>
     </Container>

@@ -65,6 +65,16 @@ body {
   image-rendering: pixelated;
 }
 
+/* A plain text link (e.g. "Tagasi üritustele") that is a 44px tap target on phones. */
+@media (max-width: 767px) {
+  .tap-target {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

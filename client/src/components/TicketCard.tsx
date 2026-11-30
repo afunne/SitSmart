@@ -34,7 +34,7 @@ function TicketQr({ code }: { code: string }) {
   return (
     <div className="ticket-qr">
       {src ? (
-        <img src={src} alt={`QR-kood, pilet ${code}`} width={174} height={174} />
+        <img src={src} alt={`QR-kood, pilet ${code}`} width={203} height={203} />
       ) : failed ? (
         <span className="ticket-qr-error">QR-koodi ei õnnestunud laadida.</span>
       ) : (
@@ -97,7 +97,7 @@ export function TicketCardSkeleton() {
           <Skeleton width="45%" height="16px" />
           <Skeleton width="80%" height="40px" />
         </Flex>
-        <Skeleton width="174px" height="174px" />
+        <Skeleton width="203px" height="203px" />
       </Flex>
     </Card>
   )

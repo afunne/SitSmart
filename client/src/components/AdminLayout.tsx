@@ -38,7 +38,7 @@ export default function AdminLayout() {
           <span className="admin-brand-label">Admin</span>
         </div>
 
-        <nav aria-label="Admini menüü">
+        <nav aria-label="Admini menüü" className="admin-nav-wrap">
           <ul className="admin-nav">
             {adminItems.map(item => (
               <li key={item.to}>

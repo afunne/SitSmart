@@ -7,7 +7,7 @@ export default function NotFoundPage() {
       <Section size="2">
         <Heading as="h1" size="8" mb="2">Lehte ei leitud</Heading>
         <Text as="p">
-          Seda lehte ei ole olemas. <Link asChild><RouterLink to="/">Tagasi üritustele</RouterLink></Link>
+          Seda lehte ei ole olemas. <Link asChild className="tap-target"><RouterLink to="/">Tagasi üritustele</RouterLink></Link>
         </Text>
       </Section>
     </Container>

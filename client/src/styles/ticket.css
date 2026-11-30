@@ -11,7 +11,7 @@
   --ticket-perforation: #C9B8DB;
   --ticket-cutout: var(--ink);           /* the notches show the page behind the ticket */
   --ticket-stamp: var(--seat-sold);      /* 9.6:1 on Mist */
-  --ticket-qr-size: 174px;               /* 29 modules × 6 px: whole pixels per module, so it stays sharp */
+  --ticket-qr-size: 203px;               /* 29 modules × 7 px: whole pixels per module, so it stays sharp; at least 200 px to scan */
 
   container-type: inline-size;
   break-inside: avoid;

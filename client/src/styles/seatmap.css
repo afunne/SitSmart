@@ -37,7 +37,13 @@
   gap: var(--seat-gap);
 }
 
+/* Row letters on both ends stay in view while a wide hall scrolls sideways; their background is the
+   card's (Deep Plum), so the seats slide under them. */
 .seatmap-row-label {
+  position: sticky;
+  z-index: 1;
+  flex: none;
+  background: var(--plum);
   width: 2.5ch;
   text-align: center;
   font-family: var(--font-body);
@@ -45,6 +51,14 @@
   font-weight: 500;
   color: var(--border-strong);
   user-select: none;
+}
+
+.seatmap-row-label:first-child {
+  left: 0;
+}
+
+.seatmap-row-label:last-child {
+  right: 0;
 }
 
 .seat {
@@ -115,11 +129,23 @@
   margin-top: 16px;
 }
 
+/* The <picture> only picks the file; the img is the flex item. */
+.seatmap-stage picture {
+  display: contents;
+}
+
 .seatmap-stage img {
   display: block;
   max-width: 100%;
   height: auto;
   image-rendering: pixelated;
+}
+
+/* Phones: the 240px stage file at its own size (still shrinks for a very narrow hall). */
+@media (max-width: 767px) {
+  .seatmap-stage img {
+    width: 240px;
+  }
 }
 
 .seatmap-legend {

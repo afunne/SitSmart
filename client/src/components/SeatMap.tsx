@@ -4,6 +4,10 @@ import '../styles/seatmap.css'
 
 const SEAT_IMG = '/img/seats'
 const DEFAULT_STAGE_SRC = '/img/stage/front_theatre_480px.gif'
+const DEFAULT_STAGE_SMALL_SRC = '/img/stage/front_theatre_240px.gif'
+
+/** Same breakpoint as the 32px seats in seatmap.css. */
+const PHONE_MEDIA = '(max-width: 767px)'
 
 /** Sold seats get a cat; which one depends only on the seat's position (see soldCat). */
 const CATS = ['white', 'siamese', 'grey', 'ginger', 'black', 'tabby'] as const
@@ -23,8 +27,10 @@ interface SeatMapProps {
   seatsPerRow: number
   seats: SeatDto[]
   onSeatClick: (seat: SeatDto) => void
-  /** Stage picture under the seats. */
+  /** Stage picture under the seats (480 × 120). */
   stageSrc?: string
+  /** The same stage at 240 × 60, shown on phones. */
+  stageSmallSrc?: string
   /** Seats that just changed (e.g. another buyer took them); they pulse briefly. */
   changedSeatIds?: Set<number>
 }
@@ -67,6 +73,7 @@ export default function SeatMap({
   seats,
   onSeatClick,
   stageSrc = DEFAULT_STAGE_SRC,
+  stageSmallSrc = DEFAULT_STAGE_SMALL_SRC,
   changedSeatIds,
 }: SeatMapProps) {
   const byPosition = new Map(seats.map((seat) => [`${seat.row}-${seat.number}`, seat]))
@@ -112,7 +119,10 @@ export default function SeatMap({
           })}
 
           <div className="seatmap-stage">
-            <img src={stageSrc} alt="Lava" />
+            <picture>
+              <source media={PHONE_MEDIA} srcSet={stageSmallSrc} width={240} height={60} />
+              <img src={stageSrc} alt="Lava" width={480} height={120} />
+            </picture>
           </div>
         </div>
       </div>

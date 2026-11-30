@@ -108,3 +108,18 @@
   outline: 2px solid var(--rose);
   outline-offset: 2px;
 }
+
+/* ---- Phones: every button at least 44×44 px to tap ----
+   min-height/min-width win over Radix's fixed height and width, so every size keeps its own
+   padding and font and only grows to 44. Desktop keeps the Radix sizes. */
+
+@media (max-width: 767px) {
+  .radix-themes .rt-BaseButton,
+  .radix-themes .rt-SelectTrigger {
+    min-height: 44px;
+  }
+
+  .radix-themes .rt-IconButton {
+    min-width: 44px;
+  }
+}
