@@ -86,9 +86,14 @@ export default function Layout() {
                   </button>
                 </div>
               ) : (
-                <RouterLink to="/login" className="header-button header-button--primary">
-                  Logi sisse
-                </RouterLink>
+                <div className="header-account">
+                  <RouterLink to="/register" className="header-button header-button--outline">
+                    Registreeru
+                  </RouterLink>
+                  <RouterLink to="/login" className="header-button header-button--primary">
+                    Logi sisse
+                  </RouterLink>
+                </div>
               )}
             </div>
 
@@ -126,6 +131,9 @@ export default function Layout() {
                 <div className="mobile-account">
                   <RouterLink to="/login" className="header-button header-button--primary">
                     Logi sisse
+                  </RouterLink>
+                  <RouterLink to="/register" className="header-button header-button--outline">
+                    Registreeru
                   </RouterLink>
                 </div>
               )}

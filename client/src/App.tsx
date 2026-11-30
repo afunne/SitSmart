@@ -13,6 +13,7 @@ import Events from './pages/Events.tsx'
 import Login from './pages/Login.tsx'
 import MyTickets from './pages/MyTickets.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
+import Register from './pages/Register.tsx'
 
 // Loaded only when an admin opens it: it is the only page using recharts, a large part of the bundle.
 const AdminStats = lazy(() => import('./pages/admin/AdminStats.tsx'))
@@ -84,6 +85,8 @@ const router = createBrowserRouter([
         ),
       },
       { path: 'login', element: <Login /> },
+      // Open to everyone; a logged-in user is sent to "/" by the page itself.
+      { path: 'register', element: <Register /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

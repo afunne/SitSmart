@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { apiFetch } from '../api/client.ts'
-import type { LoginRequest, LoginResponse, Role } from '../api/types.ts'
+import type { LoginRequest, LoginResponse, RegisterRequest, Role } from '../api/types.ts'
 import { clearSession, getSession, saveSession, SESSION_CHANGE_EVENT, type Session } from './session.ts'
 
 export interface AuthUser {
@@ -13,6 +13,8 @@ interface AuthContextValue {
   token: string | null
   /** Logs in and saves the session. Throws ApiError (401 for wrong email or password). */
   login: (email: string, password: string) => Promise<AuthUser>
+  /** Creates a Buyer account and saves its session (logged in right away). Throws ApiError (400, 409). */
+  register: (request: RegisterRequest) => Promise<AuthUser>
   logout: () => void
 }
 
@@ -50,6 +52,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { email: response.email, role: response.role }
   }, [])
 
+  const register = useCallback(async (request: RegisterRequest) => {
+    const response = await apiFetch<LoginResponse>('/api/auth/register', { method: 'POST', body: request, anonymous: true })
+    saveSession(response)
+    return { email: response.email, role: response.role }
+  }, [])
+
   const logout = useCallback(() => clearSession(), [])
 
   const value = useMemo<AuthContextValue>(
@@ -57,9 +65,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session ? { email: session.email, role: session.role } : null,
       token: session?.token ?? null,
       login,
+      register,
       logout,
     }),
-    [session, login, logout],
+    [session, login, register, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

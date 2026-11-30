@@ -16,6 +16,19 @@ export interface LoginRequest {
   password: string
 }
 
+/** POST /api/auth/register (Dtos/RegisterRequest.cs). The new account is always a Buyer. */
+export interface RegisterRequest {
+  email: string
+  password: string
+  confirmPassword: string
+}
+
+/** Extra field of the 400 from POST /api/auth/register: the message per field. */
+export interface RegisterValidationProblem {
+  errors?: Partial<Record<keyof RegisterRequest, string>>
+}
+
+/** Returned by login and register. */
 export interface LoginResponse {
   token: string
   email: string

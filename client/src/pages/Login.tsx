@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Button, Container, Heading, Section, Text, TextField } from '@radix-ui/themes'
-import { useLocation, useNavigate } from 'react-router'
+import { Button, Container, Heading, Link, Section, Text, TextField } from '@radix-ui/themes'
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import type { Role } from '../api/types.ts'
@@ -101,6 +101,11 @@ export default function Login() {
                 Logi sisse
               </Button>
             </form>
+
+            <Text as="p" size="2" className="login-switch">
+              Pole kontot?{' '}
+              <Link asChild><RouterLink to="/register">Registreeru</RouterLink></Link>
+            </Text>
           </div>
         </div>
       </Section>

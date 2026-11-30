@@ -66,6 +66,23 @@
   margin-top: 8px;
 }
 
+/* Under a field: the rule (Lavender on Deep Plum: 10.8:1) and the error message. */
+.login-hint,
+.login-field-error {
+  margin: 0;
+}
+
+.login-hint {
+  color: var(--lavender);
+}
+
+/* "Pole kontot? Registreeru" / "Konto olemas? Logi sisse" */
+.login-switch {
+  margin: 0;
+  text-align: center;
+  color: var(--lavender);
+}
+
 /* Below Radix's sm breakpoint only the form is shown. */
 @media (max-width: 767px) {
   .login-card {
