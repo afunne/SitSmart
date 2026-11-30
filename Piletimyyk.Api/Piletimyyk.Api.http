@@ -459,22 +459,22 @@ Authorization: Bearer {{loginBuyer.response.body.$.token}}
 
 ### Stats of all events
 # Expected: 200
-GET {{host}}/api/stats/events
+GET {{host}}/api/events/stats
 Authorization: Bearer {{loginAdmin.response.body.$.token}}
 
 ### Stats as a buyer
 # Expected: 403 (admin only)
-GET {{host}}/api/stats/events
+GET {{host}}/api/events/stats
 Authorization: Bearer {{loginBuyer.response.body.$.token}}
 
 ### Stats of all events as a controller
 # Expected: 403 (admin only; a controller may only read one event's stats)
-GET {{host}}/api/stats/events
+GET {{host}}/api/events/stats
 Authorization: Bearer {{loginControl.response.body.$.token}}
 
 ### Stats without a token
 # Expected: 401
-GET {{host}}/api/stats/events
+GET {{host}}/api/events/stats
 
 ### Stats of an unknown event
 # Expected: 404

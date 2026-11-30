@@ -226,7 +226,7 @@ pane nii `Piletimyyk.Api` kui ka `Piletimyyk.Worker` olekusse _Start_. Frontendi
 | `POST`   | `/api/reservations/{id}/purchase`    | Buyer            | Ostmine: broneeringust saab pilet (409, kui aegunud)    |
 | `POST`   | `/api/reservations/release-expired`  | Service          | Aegunud broneeringute vabastamine (Worker)              |
 | `GET`    | `/api/events/{id}/stats`             | Admin            | Ühe ürituse statistika                                  |
-| `GET`    | `/api/stats/events`                  | Admin            | Kõigi ürituste statistika                               |
+| `GET`    | `/api/events/stats`                  | Admin            | Kõigi ürituste statistika                               |
 | `GET`    | `/api/tickets/my`                    | Buyer            | Enda piletid                                            |
 | `GET`    | `/api/tickets/{code}/qr`             | omanik või Admin | Pileti QR-kood (PNG)                                    |
 | `POST`   | `/api/tickets/{code}/check-in`       | Controller       | Pileti märkimine kasutatuks (409, kui juba kasutatud)   |
@@ -485,7 +485,7 @@ projects_ and set both `Piletimyyk.Api` and `Piletimyyk.Worker` to _Start_. Run 
 | `POST`   | `/api/reservations/{id}/purchase`    | Buyer          | Buy: the hold becomes a ticket (409 if it has expired)      |
 | `POST`   | `/api/reservations/release-expired`  | Service        | Release expired holds (the Worker)                          |
 | `GET`    | `/api/events/{id}/stats`             | Admin          | One event's statistics                                      |
-| `GET`    | `/api/stats/events`                  | Admin          | Statistics of all events                                    |
+| `GET`    | `/api/events/stats`                  | Admin          | Statistics of all events                                    |
 | `GET`    | `/api/tickets/my`                    | Buyer          | Your tickets                                                |
 | `GET`    | `/api/tickets/{code}/qr`             | owner or Admin | The ticket's QR code (PNG)                                  |
 | `POST`   | `/api/tickets/{code}/check-in`       | Controller     | Mark the ticket as used (409 if it already was)             |

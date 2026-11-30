@@ -33,7 +33,8 @@ public class StatsController : ControllerBase
         return this.ToActionResult(await _statsService.GetEventStatsAsync(id));
     }
 
-    [HttpGet("stats/events")]
+    // Not "stats/events": ad-blocker lists block that path as a tracker, and the admin page then fails.
+    [HttpGet("events/stats")]
     [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(typeof(IReadOnlyList<EventStatsDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<EventStatsDto>>> GetAllStats()

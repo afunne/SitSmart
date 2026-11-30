@@ -148,7 +148,7 @@ export interface CheckInConflict {
 // ---- Admin statistics (Dtos/EventStatsDto.cs) ----
 
 /**
- * GET /api/events/{id}/stats (admin and controller) and GET /api/stats/events (admin only).
+ * GET /api/events/{id}/stats (admin and controller) and GET /api/events/stats (admin only).
  * sold + reserved + free = totalSeats; reserved counts only active holds on unsold seats.
  */
 export interface EventStatsDto {

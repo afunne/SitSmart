@@ -37,7 +37,7 @@ export default function AdminStats() {
 
   useEffect(() => {
     let cancelled = false
-    apiFetch<EventStatsDto[]>('/api/stats/events')
+    apiFetch<EventStatsDto[]>('/api/events/stats')
       .then(data => { if (!cancelled) setStats(data) })
       .catch(err => { if (!cancelled) setLoadError(errorMessage(err)) })
     return () => { cancelled = true }
