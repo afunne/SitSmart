@@ -8,6 +8,7 @@ import {
   Heading,
   IconButton,
   Section,
+  Select,
   Spinner,
   Table,
   Text,
@@ -17,8 +18,9 @@ import {
 import { toast } from 'sonner'
 import { apiFetch } from '../../api/client.ts'
 import { errorMessage } from '../../api/errorMessage.ts'
-import type { CreateHallRequest, HallDto, UpdateHallRequest } from '../../api/types.ts'
+import type { CreateHallRequest, HallDto, HallType, UpdateHallRequest } from '../../api/types.ts'
 import ErrorCallout from '../../components/ErrorCallout.tsx'
+import { HALL_TYPES, HALL_TYPE_INFO, hallTypeInfo } from '../../utils/hallType.ts'
 
 // Same limits as HallService in the API.
 const MAX_NAME_LENGTH = 100
@@ -26,6 +28,28 @@ const MAX_ROWS = 50
 const MAX_SEATS_PER_ROW = 50
 
 const byName = (a: HallDto, b: HallDto) => a.name.localeCompare(b.name, 'et')
+
+interface HallTypeSelectProps {
+  value: HallType
+  onChange: (type: HallType) => void
+  id?: string
+  'aria-label'?: string
+  disabled?: boolean
+}
+
+/** Teater / Kino / Kontsert / Stand-up; the API stores the English value. */
+function HallTypeSelect({ value, onChange, id, 'aria-label': ariaLabel, disabled }: HallTypeSelectProps) {
+  return (
+    <Select.Root value={value} onValueChange={(next) => onChange(next as HallType)} disabled={disabled}>
+      <Select.Trigger id={id} aria-label={ariaLabel} />
+      <Select.Content>
+        {HALL_TYPES.map((type) => (
+          <Select.Item key={type} value={type}>{HALL_TYPE_INFO[type].label}</Select.Item>
+        ))}
+      </Select.Content>
+    </Select.Root>
+  )
+}
 
 export default function AdminHalls() {
   const [halls, setHalls] = useState<HallDto[] | null>(null)
@@ -43,7 +67,7 @@ export default function AdminHalls() {
     setHalls(prev => [...(prev ?? []), hall].sort(byName))
   }
 
-  const handleRenamed = (hall: HallDto) => {
+  const handleSaved = (hall: HallDto) => {
     setHalls(prev => (prev ?? []).map(h => (h.id === hall.id ? hall : h)).sort(byName))
   }
 
@@ -74,6 +98,7 @@ export default function AdminHalls() {
               <Table.Row>
                 {/* Fixed share, so the columns don't jump when a row switches to the rename field. */}
                 <Table.ColumnHeaderCell width="40%">Nimi</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Tüüp</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell justify="end">Ridu</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell justify="end">Kohti reas</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell justify="end">Kohti kokku</Table.ColumnHeaderCell>
@@ -85,7 +110,7 @@ export default function AdminHalls() {
                 <HallRow
                   key={hall.id}
                   hall={hall}
-                  onRenamed={handleRenamed}
+                  onSaved={handleSaved}
                   onDeleted={handleDeleted}
                 />
               ))}
@@ -99,35 +124,38 @@ export default function AdminHalls() {
 
 interface HallRowProps {
   hall: HallDto
-  onRenamed: (hall: HallDto) => void
+  onSaved: (hall: HallDto) => void
   onDeleted: (id: number) => void
 }
 
-/** One table row; the name turns into a text field while renaming. */
-function HallRow({ hall, onRenamed, onDeleted }: HallRowProps) {
+/** One table row; while editing, the name becomes a text field and the type a select. */
+function HallRow({ hall, onSaved, onDeleted }: HallRowProps) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(hall.name)
+  const [type, setType] = useState<HallType>(hall.type)
   const [saving, setSaving] = useState(false)
 
   const startEditing = () => {
     setName(hall.name)
+    setType(hall.type)
     setEditing(true)
   }
 
+  // The type select sits in its own cell, outside the form; its value comes from state.
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const trimmed = name.trim()
-    if (trimmed === hall.name) {
+    if (trimmed === hall.name && type === hall.type) {
       setEditing(false)
       return
     }
 
     setSaving(true)
     try {
-      const body: UpdateHallRequest = { name: trimmed }
-      onRenamed(await apiFetch<HallDto>(`/api/halls/${hall.id}`, { method: 'PUT', body }))
+      const body: UpdateHallRequest = { name: trimmed, type }
+      onSaved(await apiFetch<HallDto>(`/api/halls/${hall.id}`, { method: 'PUT', body }))
       setEditing(false)
-      toast.success('Saal ümber nimetatud')
+      toast.success('Saal muudetud')
     } catch (err) {
       toast.error(errorMessage(err))
     } finally {
@@ -175,16 +203,23 @@ function HallRow({ hall, onRenamed, onDeleted }: HallRowProps) {
           hall.name
         )}
       </Table.RowHeaderCell>
+      <Table.Cell>
+        {editing ? (
+          <HallTypeSelect value={type} onChange={setType} aria-label="Saali tüüp" disabled={saving} />
+        ) : (
+          hallTypeInfo(hall.type).label
+        )}
+      </Table.Cell>
       <Table.Cell justify="end" className="tabular">{hall.rows}</Table.Cell>
       <Table.Cell justify="end" className="tabular">{hall.seatsPerRow}</Table.Cell>
       <Table.Cell justify="end" className="tabular">{hall.seatCount}</Table.Cell>
       <Table.Cell justify="end">
         <Flex gap="2" justify="end">
-          <Tooltip content="Nimeta ümber">
+          <Tooltip content="Muuda">
             <IconButton
               variant="soft"
               color="gray"
-              aria-label={`Nimeta ümber: ${hall.name}`}
+              aria-label={`Muuda: ${hall.name}`}
               disabled={editing}
               onClick={startEditing}
             >
@@ -257,6 +292,7 @@ function CreateHallDialog({ onCreated }: { onCreated: (hall: HallDto) => void })
   const [name, setName] = useState('')
   const [rows, setRows] = useState('')
   const [seatsPerRow, setSeatsPerRow] = useState('')
+  const [type, setType] = useState<HallType>('Theatre')
   const [saving, setSaving] = useState(false)
 
   const total = Number(rows) * Number(seatsPerRow)
@@ -267,6 +303,7 @@ function CreateHallDialog({ onCreated }: { onCreated: (hall: HallDto) => void })
       setName('')
       setRows('')
       setSeatsPerRow('')
+      setType('Theatre')
     }
     setOpen(next)
   }
@@ -279,6 +316,7 @@ function CreateHallDialog({ onCreated }: { onCreated: (hall: HallDto) => void })
         name: name.trim(),
         rows: Number(rows),
         seatsPerRow: Number(seatsPerRow),
+        type,
       }
       onCreated(await apiFetch<HallDto>('/api/halls', { method: 'POST', body }))
       setOpen(false)
@@ -301,7 +339,7 @@ function CreateHallDialog({ onCreated }: { onCreated: (hall: HallDto) => void })
       <Dialog.Content maxWidth="450px">
         <Dialog.Title>Lisa saal</Dialog.Title>
         <Dialog.Description size="2" mb="4" color="gray">
-          Kohad luuakse automaatselt ridade ja kohtade arvu järgi. Hiljem saab muuta ainult nime.
+          Kohad luuakse automaatselt ridade ja kohtade arvu järgi. Hiljem saab muuta ainult nime ja tüüpi.
         </Dialog.Description>
 
         <form onSubmit={handleSubmit}>
@@ -316,6 +354,11 @@ function CreateHallDialog({ onCreated }: { onCreated: (hall: HallDto) => void })
                 required
                 autoFocus
               />
+            </Flex>
+
+            <Flex direction="column" gap="1">
+              <Text as="label" htmlFor="hall-type" size="2" weight="medium">Saali tüüp</Text>
+              <HallTypeSelect id="hall-type" value={type} onChange={setType} />
             </Flex>
 
             <Flex gap="3">

@@ -79,6 +79,20 @@ body {
   outline: none;
 }
 
+/* Hall type over an event's name (event cards, event page): "Kontsert" shown as KONTSERT.
+   Written in normal case, so screen readers read a word, not letters. Rose Ruby: 6.34:1 on
+   Deep Plum (cards), 7.03:1 on Ink Purple (event page). */
+.event-type-label {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--rose);
+}
+
 /* A plain text link (e.g. "Tagasi üritustele") that is a 44px tap target on phones. */
 @media (max-width: 767px) {
   .tap-target {

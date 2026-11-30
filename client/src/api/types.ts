@@ -29,26 +29,33 @@ export interface MeResponse {
   role: Role | null
 }
 
-// ---- Halls (Dtos/HallDto.cs, CreateHallRequest.cs, UpdateHallRequest.cs) ----
+// ---- Halls (Models/HallType.cs, Dtos/HallDto.cs, CreateHallRequest.cs, UpdateHallRequest.cs) ----
 
+/** Sent as the name (JsonStringEnumConverter). Labels and pictures per type: utils/hallType.ts. */
+export type HallType = 'Theatre' | 'Cinema' | 'Concert' | 'StandUp'
+
+/** The hall's own type is `type`; events and seat maps call the same value `hallType`. */
 export interface HallDto {
   id: number
   name: string
+  type: HallType
   rows: number
   seatsPerRow: number
   seatCount: number
 }
 
-/** Name: 1–100 characters. Rows and seatsPerRow: 1–50. */
+/** Name: 1–100 characters. Rows and seatsPerRow: 1–50. type: Theatre when left out. */
 export interface CreateHallRequest {
   name: string
   rows: number
   seatsPerRow: number
+  type?: HallType
 }
 
-/** Only the name can change; the seat layout is fixed when the hall is created. */
+/** Name and type can change; the seat layout is fixed when the hall is created. type left out = unchanged. */
 export interface UpdateHallRequest {
   name: string
+  type?: HallType
 }
 
 // ---- Events (Dtos/EventDto.cs, CreateEventRequest.cs, UpdateEventRequest.cs) ----
@@ -61,6 +68,7 @@ export interface EventDto {
   startsAt: IsoDateTime
   hallId: number
   hallName: string
+  hallType: HallType
   price: number
   totalSeats: number
 }
@@ -93,6 +101,7 @@ export interface SeatDto {
 export interface SeatMapDto {
   eventId: number
   hallName: string
+  hallType: HallType
   rows: number
   seatsPerRow: number
   seats: SeatDto[]

@@ -3,6 +3,7 @@ import { Badge, Button, VisuallyHidden } from '@radix-ui/themes'
 import { Link as RouterLink } from 'react-router'
 import type { EventDto } from '../api/types.ts'
 import { defaultEventImage } from '../utils/defaultEventImage.ts'
+import { hallTypeInfo } from '../utils/hallType.ts'
 import { formatDateTime, formatDay, formatMonthShort, formatPrice, formatWeekdayTime } from '../utils/format.ts'
 import './EventCard.css'
 
@@ -16,8 +17,7 @@ export default function EventCard({ event }: { event: EventDto }) {
       <div className="event-card-media">
         <img
           className="event-card-image"
-          // TODO(#40): pass event.hallType once the API returns it.
-          src={useDefault ? defaultEventImage() : event.imageUrl!}
+          src={useDefault ? defaultEventImage(event.hallType) : event.imageUrl!}
           alt=""
           width={384}
           height={216}
@@ -31,7 +31,7 @@ export default function EventCard({ event }: { event: EventDto }) {
       </div>
 
       <div className="event-card-body">
-        {/* TODO(#40): type label (KONTSERT / TEATER / STAND-UP / FILM) once the API returns the hall type. */}
+        <p className="event-type-label">{hallTypeInfo(event.hallType).label}</p>
         {/* h3: the cards sit under the page's "Tulevased üritused" h2. */}
         <h3 className="event-card-title">{event.name}</h3>
         <p className="event-card-meta">

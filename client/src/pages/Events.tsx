@@ -2,46 +2,59 @@ import { useEffect, useState } from 'react'
 import { Button, Container, Flex, Grid, Heading, Section, Skeleton, VisuallyHidden } from '@radix-ui/themes'
 import { apiFetch } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
-import type { EventDto } from '../api/types.ts'
+import type { EventDto, HallType } from '../api/types.ts'
 import EmptyState from '../components/EmptyState.tsx'
 import ErrorCallout from '../components/ErrorCallout.tsx'
 import EventCard from '../components/EventCard.tsx' // also loads EventCard.css, used by the skeleton
 import EventsHero from '../components/EventsHero.tsx'
+import { HALL_TYPE_INFO } from '../utils/hallType.ts'
 import './Events.css'
 
 const EVENT_GRID_COLUMNS = { initial: '1', sm: '2', md: '3' } as const
 
 const LIST_ID = 'uritused'
 
-/** Category filter from the design. Events have no category yet, so only "Kõik" can be chosen. */
-const CATEGORIES = [
-  { label: 'Kõik', available: true },
-  { label: 'Kontserdid', available: false },
-  { label: 'Teater', available: false },
-  { label: 'Stand-up', available: false },
-  { label: 'Kino', available: false },
+/** The filter chips in the design's order; null = all events. */
+const CATEGORIES: { type: HallType | null; label: string }[] = [
+  { type: null, label: 'Kõik' },
+  ...(['Concert', 'Theatre', 'StandUp', 'Cinema'] as const).map((type) => ({ type, label: HALL_TYPE_INFO[type].filterLabel })),
 ]
 
-function CategoryFilter() {
+interface CategoryFilterProps {
+  value: HallType | null
+  onChange: (type: HallType | null) => void
+}
+
+/** Toggle buttons: the chosen one is solid and aria-pressed, the others outlined. */
+function CategoryFilter({ value, onChange }: CategoryFilterProps) {
   return (
     // Phones: one row that scrolls sideways (Events.css); wider screens wrap.
     <Flex role="group" aria-label="Kategooria" gap="2" wrap={{ initial: 'nowrap', sm: 'wrap' }} className="category-filter">
-      {CATEGORIES.map(({ label, available }) => (
-        <Button
-          key={label}
-          type="button"
-          radius="full"
-          variant={label === 'Kõik' ? 'solid' : 'outline'}
-          color={label === 'Kõik' ? undefined : 'gray'}
-          highContrast={label !== 'Kõik'}
-          aria-pressed={label === 'Kõik'}
-          disabled={!available}
-        >
-          {label}
-        </Button>
-      ))}
+      {CATEGORIES.map(({ type, label }) => {
+        const active = type === value
+        return (
+          <Button
+            key={label}
+            type="button"
+            radius="full"
+            variant={active ? 'solid' : 'outline'}
+            color={active ? undefined : 'gray'}
+            highContrast={!active}
+            aria-pressed={active}
+            onClick={() => onChange(type)}
+          >
+            {label}
+          </Button>
+        )
+      })}
     </Flex>
   )
+}
+
+/** "Teater: 1 üritus", read out after a chip is picked. The chip's name keeps two picks with the
+    same count from being the same text, which screen readers may not repeat. */
+function announceText(label: string, count: number): string {
+  return `${label}: ${count === 0 ? 'üritusi pole' : count === 1 ? '1 üritus' : `${count} üritust`}`
 }
 
 /** Placeholder with the same shape as EventCard, shown while the list loads. */
@@ -50,6 +63,7 @@ function EventCardSkeleton() {
     <div className="event-card">
       <Skeleton className="event-card-image" />
       <div className="event-card-body">
+        <Skeleton width="25%" height="14px" />
         <Skeleton width="70%" height="24px" />
         <Skeleton width="50%" height="18px" />
         <div className="event-card-footer">
@@ -64,6 +78,9 @@ function EventCardSkeleton() {
 export default function Events() {
   const [events, setEvents] = useState<EventDto[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [category, setCategory] = useState<HallType | null>(null)
+  // Set only when a chip is picked, so loading the page doesn't announce anything.
+  const [announcement, setAnnouncement] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -77,6 +94,15 @@ export default function Events() {
       .catch((err) => { if (!cancelled) setError(errorMessage(err)) })
     return () => { cancelled = true }
   }, [])
+
+  const shown = events && category ? events.filter((e) => e.hallType === category) : events
+
+  const pickCategory = (type: HallType | null) => {
+    setCategory(type)
+    if (!events) return
+    const label = CATEGORIES.find((c) => c.type === type)?.label ?? ''
+    setAnnouncement(announceText(label, type ? events.filter((e) => e.hallType === type).length : events.length))
+  }
 
   return (
     <>
@@ -97,8 +123,10 @@ export default function Events() {
             <Heading as="h2" size="7" id={LIST_ID} tabIndex={-1} className="events-list-heading">
               Tulevased üritused
             </Heading>
-            <CategoryFilter />
+            <CategoryFilter value={category} onChange={pickCategory} />
           </Flex>
+
+          <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>
 
           {error && <ErrorCallout message={error} />}
 
@@ -113,18 +141,25 @@ export default function Events() {
             </>
           )}
 
-          {events?.length === 0 && (
+          {shown?.length === 0 && (
             <EmptyState
               image="/img/seats/seat_red_free.gif"
               headingAs="h3"
               title="Üritusi pole"
-              text="Praegu pole ühtegi eelseisvat üritust."
+              text={category
+                ? 'Selles kategoorias pole praegu ühtegi eelseisvat üritust.'
+                : 'Praegu pole ühtegi eelseisvat üritust.'}
+              action={category && (
+                <Button size="3" variant="outline" color="gray" highContrast onClick={() => pickCategory(null)}>
+                  Näita kõiki üritusi
+                </Button>
+              )}
             />
           )}
 
-          {events && events.length > 0 && (
+          {shown && shown.length > 0 && (
             <Grid columns={EVENT_GRID_COLUMNS} gap="4">
-              {events.map((event) => (
+              {shown.map((event) => (
                 <EventCard key={event.id} event={event} />
               ))}
             </Grid>

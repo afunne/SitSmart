@@ -1,12 +1,12 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { VisuallyHidden } from '@radix-ui/themes'
-import type { SeatDto } from '../api/types.ts'
+import type { HallType, SeatDto } from '../api/types.ts'
 import { SEAT_STATE_TEXT, rowLabel, seatName } from '../utils/format.ts'
+import { hallTypeInfo } from '../utils/hallType.ts'
 import '../styles/seatmap.css'
 
 const SEAT_IMG = '/img/seats'
-const DEFAULT_STAGE_SRC = '/img/stage/front_theatre_480px.gif'
-const DEFAULT_STAGE_SMALL_SRC = '/img/stage/front_theatre_240px.gif'
+const STAGE_IMG = '/img/stage'
 
 /** Same breakpoint as the 32px seats in seatmap.css. */
 const PHONE_MEDIA = '(max-width: 767px)'
@@ -32,10 +32,8 @@ interface SeatMapProps {
   seatsPerRow: number
   seats: SeatDto[]
   onSeatClick: (seat: SeatDto) => void
-  /** Stage picture under the seats (480 × 120). */
-  stageSrc?: string
-  /** The same stage at 240 × 60, shown on phones. */
-  stageSmallSrc?: string
+  /** Picks the stage picture under the seats (and its alt); a theatre stage when missing. */
+  hallType?: HallType
   /** Seats that just changed (e.g. another buyer took them); they pulse briefly. */
   changedSeatIds?: Set<number>
 }
@@ -77,10 +75,14 @@ export default function SeatMap({
   seatsPerRow,
   seats,
   onSeatClick,
-  stageSrc = DEFAULT_STAGE_SRC,
-  stageSmallSrc = DEFAULT_STAGE_SMALL_SRC,
+  hallType,
   changedSeatIds,
 }: SeatMapProps) {
+  // 480 × 120, and the same stage at 240 × 60 for phones.
+  const stage = hallTypeInfo(hallType)
+  const stageSrc = `${STAGE_IMG}/front_${stage.stage}_480px.gif`
+  const stageSmallSrc = `${STAGE_IMG}/front_${stage.stage}_240px.gif`
+
   const byPosition = new Map(seats.map((seat) => [`${seat.row}-${seat.number}`, seat]))
 
   // Row A is closest to the stage, which is at the bottom, so rows are drawn last to first.
@@ -184,7 +186,7 @@ export default function SeatMap({
           <div className="seatmap-stage">
             <picture>
               <source media={PHONE_MEDIA} srcSet={stageSmallSrc} width={240} height={60} />
-              <img src={stageSrc} alt="Lava" width={480} height={120} />
+              <img src={stageSrc} alt={stage.stageAlt} width={480} height={120} />
             </picture>
           </div>
         </div>

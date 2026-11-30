@@ -32,6 +32,7 @@ import ErrorCallout from '../components/ErrorCallout.tsx'
 import SeatMap from '../components/SeatMap.tsx'
 import { useSeatSocket, type SeatMessage } from '../hooks/useSeatSocket.ts'
 import { defaultEventImage } from '../utils/defaultEventImage.ts'
+import { hallTypeInfo } from '../utils/hallType.ts'
 import { SEAT_STATE_TEXT, formatLongDateTime, formatPrice, rowLabel, seatName } from '../utils/format.ts'
 import './EventDetail.css'
 
@@ -97,8 +98,7 @@ function EventPicture({ event }: { event: EventDto }) {
   return (
     <img
       className="event-detail-image"
-      // TODO(#40): pass event.hallType once the API returns it.
-      src={useDefault ? defaultEventImage() : event.imageUrl!}
+      src={useDefault ? defaultEventImage(event.hallType) : event.imageUrl!}
       alt=""
       width={384}
       height={216}
@@ -421,7 +421,7 @@ export default function EventDetail() {
               <>
                 {/* key: a new event starts with a fresh load-failure state. */}
                 <EventPicture key={data.event.id} event={data.event} />
-                {/* TODO(#40): type label (KONTSERT / TEATER / STAND-UP / FILM) once the API returns the hall type. */}
+                <p className="event-type-label">{hallTypeInfo(data.event.hallType).label}</p>
                 <Heading as="h1" size="8" className="event-detail-title">{data.event.name}</Heading>
                 <div className="event-detail-meta">
                   <span className="tabular">{formatLongDateTime(data.event.startsAt)}</span>
@@ -470,6 +470,7 @@ export default function EventDetail() {
             <Card size={{ initial: '1', sm: '3' }} style={{ minWidth: 0 }}>
               {data ? (
                 <SeatMap
+                  hallType={data.seatMap.hallType}
                   rows={data.seatMap.rows}
                   seatsPerRow={data.seatMap.seatsPerRow}
                   seats={data.seatMap.seats}
