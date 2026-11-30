@@ -63,6 +63,13 @@ namespace Piletimyyk.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Theatre");
+
                     b.HasKey("Id");
 
                     b.ToTable("Halls");

@@ -25,7 +25,7 @@ public class SeatService : ISeatService
     {
         var ev = await _db.Events.AsNoTracking()
             .Where(e => e.Id == eventId)
-            .Select(e => new { e.HallId, HallName = e.Hall.Name })
+            .Select(e => new { e.HallId, HallName = e.Hall.Name, HallType = e.Hall.Type })
             .SingleOrDefaultAsync();
 
         if (ev is null)
@@ -68,7 +68,7 @@ public class SeatService : ISeatService
         var rows = seats.Count == 0 ? 0 : seats.Max(s => s.Row);
         var seatsPerRow = seats.Count == 0 ? 0 : seats.Max(s => s.Number);
 
-        return ServiceResult<SeatMapDto>.Ok(new SeatMapDto(eventId, ev.HallName, rows, seatsPerRow, seatDtos));
+        return ServiceResult<SeatMapDto>.Ok(new SeatMapDto(eventId, ev.HallName, ev.HallType, rows, seatsPerRow, seatDtos));
 
         string GetState(int seatId)
         {

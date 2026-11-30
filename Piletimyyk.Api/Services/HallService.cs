@@ -59,12 +59,14 @@ public class HallService : IHallService
             errors.Add($"Kohtade arv reas peab olema 1 kuni {MaxSeatsPerRow}.");
         }
 
+        ValidateType(request.Type, errors);
+
         if (errors.Count > 0)
         {
             return ServiceResult<HallDto>.Validation(string.Join(" ", errors));
         }
 
-        var hall = new Hall { Name = name };
+        var hall = new Hall { Name = name, Type = request.Type };
         for (var row = 1; row <= request.Rows; row++)
         {
             for (var number = 1; number <= request.SeatsPerRow; number++)
@@ -77,13 +79,18 @@ public class HallService : IHallService
         await _db.SaveChangesAsync();
 
         return ServiceResult<HallDto>.Ok(new HallDto(
-            hall.Id, hall.Name, request.Rows, request.SeatsPerRow, request.Rows * request.SeatsPerRow));
+            hall.Id, hall.Name, hall.Type, request.Rows, request.SeatsPerRow, request.Rows * request.SeatsPerRow));
     }
 
     public async Task<ServiceResult<HallDto>> UpdateAsync(int id, UpdateHallRequest request)
     {
         var errors = new List<string>();
         var name = ValidateName(request.Name, errors);
+        if (request.Type is { } type)
+        {
+            ValidateType(type, errors);
+        }
+
         if (errors.Count > 0)
         {
             return ServiceResult<HallDto>.Validation(string.Join(" ", errors));
@@ -96,6 +103,7 @@ public class HallService : IHallService
         }
 
         hall.Name = name;
+        hall.Type = request.Type ?? hall.Type;
         await _db.SaveChangesAsync();
 
         return await GetByIdAsync(id);
@@ -133,6 +141,7 @@ public class HallService : IHallService
         return halls.Select(h => new HallDto(
             h.Id,
             h.Name,
+            h.Type,
             h.Seats.Max(s => (int?)s.Row) ?? 0,
             h.Seats.Max(s => (int?)s.Number) ?? 0,
             h.Seats.Count()));
@@ -152,6 +161,16 @@ public class HallService : IHallService
         }
 
         return trimmed;
+    }
+
+    /* The JSON converter only accepts the names, but a number that slipped through (or a future
+       client) would otherwise be stored as e.g. "7". */
+    private static void ValidateType(HallType type, List<string> errors)
+    {
+        if (!Enum.IsDefined(type))
+        {
+            errors.Add($"Saali tüüp peab olema üks neist: {string.Join(", ", Enum.GetNames<HallType>())}.");
+        }
     }
 
     private static string HallNotFound(int id) => $"Saali {id} ei leitud.";

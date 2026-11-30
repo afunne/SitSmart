@@ -26,6 +26,14 @@ public class AppDbContext : DbContext
                 .IsRequired()
                 .HasMaxLength(100);
 
+            // Stored as the name ("Theatre"), so the database stays readable and reordering the
+            // enum can't change existing halls. Existing rows get Theatre from the migration.
+            hall.Property(h => h.Type)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(HallType.Theatre)
+                .IsRequired();
+
             hall.HasMany(h => h.Seats)
                 .WithOne(s => s.Hall)
                 .HasForeignKey(s => s.HallId)

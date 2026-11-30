@@ -164,6 +164,7 @@ public class EventService : IEventService
             DateTime.SpecifyKind(e.StartTime, DateTimeKind.Utc),
             e.HallId,
             e.Hall.Name,
+            e.Hall.Type,
             e.Price,
             e.Hall.Seats.Count()));
     }

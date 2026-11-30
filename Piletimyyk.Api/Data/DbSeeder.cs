@@ -6,15 +6,15 @@ namespace Piletimyyk.Api.Data;
 
 public static class DbSeeder
 {
-    private const int Rows = 8;
-    private const int SeatsPerRow = 12;
-
     public static async Task SeedAsync(AppDbContext db)
     {
         await SeedHallsAsync(db);
         await SeedUsersAsync(db);
     }
 
+    /* One hall of each kind the seed data needs, so the client shows different stages: the concert
+       in the big hall, the play in the small one, and a cinema with no event yet. Only runs on an
+       empty database; an existing one keeps its halls (they became Theatre in the migration). */
     private static async Task SeedHallsAsync(AppDbContext db)
     {
         if (await db.Halls.AnyAsync())
@@ -22,19 +22,13 @@ public static class DbSeeder
             return;
         }
 
-        var hall = new Hall { Name = "Suur saal" };
-
-        for (var row = 1; row <= Rows; row++)
-        {
-            for (var number = 1; number <= SeatsPerRow; number++)
-            {
-                hall.Seats.Add(new Seat { Row = row, Number = number });
-            }
-        }
+        var bigHall = CreateHall("Suur saal", HallType.Concert, rows: 8, seatsPerRow: 12);
+        var smallHall = CreateHall("Väike saal", HallType.Theatre, rows: 5, seatsPerRow: 8);
+        var cinema = CreateHall("Kinosaal", HallType.Cinema, rows: 6, seatsPerRow: 10);
 
         var now = DateTime.UtcNow;
 
-        hall.Events.Add(new Event
+        bigHall.Events.Add(new Event
         {
             Name = "Kontsert",
             Description = "Õhtune kontsert suures saalis.",
@@ -42,16 +36,32 @@ public static class DbSeeder
             Price = 15.00m
         });
 
-        hall.Events.Add(new Event
+        smallHall.Events.Add(new Event
         {
             Name = "Teatrietendus",
-            Description = "Teatrietendus suures saalis.",
+            Description = "Teatrietendus väikeses saalis.",
             StartTime = now.AddDays(14),
             Price = 20.00m
         });
 
-        db.Halls.Add(hall);
+        db.Halls.AddRange(bigHall, smallHall, cinema);
         await db.SaveChangesAsync();
+    }
+
+    // A full grid of seats, like HallService.CreateAsync makes.
+    private static Hall CreateHall(string name, HallType type, int rows, int seatsPerRow)
+    {
+        var hall = new Hall { Name = name, Type = type };
+
+        for (var row = 1; row <= rows; row++)
+        {
+            for (var number = 1; number <= seatsPerRow; number++)
+            {
+                hall.Seats.Add(new Seat { Row = row, Number = number });
+            }
+        }
+
+        return hall;
     }
 
     private static async Task SeedUsersAsync(AppDbContext db)
