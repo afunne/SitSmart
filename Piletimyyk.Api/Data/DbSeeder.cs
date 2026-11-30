@@ -21,6 +21,9 @@ public static class DbSeeder
     private const string BuyerEmail = "buyer@sitsmart.ee";
     private const string Buyer2Email = "buyer2@sitsmart.ee";
 
+    // A buyer whose only tickets are for tomorrow: scanning them today shows "Pilet kehtib alles ...".
+    private const string TomorrowBuyerEmail = "homme@sitsmart.ee";
+
     public static async Task SeedAsync(AppDbContext db)
     {
         await SeedUsersAsync(db);
@@ -41,6 +44,7 @@ public static class DbSeeder
             ("admin@sitsmart.ee", "Admin123!", Roles.Admin),
             (BuyerEmail, "Buyer123!", Roles.Buyer),
             (Buyer2Email, "Buyer123!", Roles.Buyer),
+            (TomorrowBuyerEmail, "Buyer123!", Roles.Buyer),
             ("control@sitsmart.ee", "Control123!", Roles.Controller),
             ("service@sitsmart.ee", "Service123!", Roles.Service)
         };
@@ -55,9 +59,9 @@ public static class DbSeeder
         await db.SaveChangesAsync();
     }
 
-    /* Four halls (one of each type), nine events over the next three weeks, one that is over and
-       one today (for the check-in demo), sold tickets with different fill levels, and a few long
-       seat holds. */
+    /* Four halls (one of each type), nine events over the next three weeks, one that is over,
+       one today and one tomorrow (for the check-in demo), sold tickets with different fill levels,
+       and a few long seat holds. */
     private static async Task SeedEventsAsync(AppDbContext db)
     {
         if (await db.Halls.AnyAsync())
@@ -66,10 +70,10 @@ public static class DbSeeder
         }
 
         var buyers = await db.Users
-            .Where(u => u.Email == BuyerEmail || u.Email == Buyer2Email)
+            .Where(u => u.Email == BuyerEmail || u.Email == Buyer2Email || u.Email == TomorrowBuyerEmail)
             .ToDictionaryAsync(u => u.Email);
 
-        if (buyers.Count < 2)
+        if (buyers.Count < 3)
         {
             // Halls without demo tickets are still useful; this only happens if users were changed by hand.
             buyers.Clear();
@@ -143,12 +147,23 @@ public static class DbSeeder
         };
         comedyClub.Events.Add(todayEvent);
 
+        // Tomorrow 19:00 Tallinn time ("tomorrow" is fixed at seed time, like "today" above).
+        var tomorrowEvent = new Event
+        {
+            Name = "Stand-up: homme õhtul",
+            Description = "Homne stand-up õhtu Komöödiaklubis. Selle pileteid täna sisse ei lasta.",
+            StartTime = TallinnTimeToUtc(tallinn, now, days: 1, hour: 19),
+            Price = 12.00m
+        };
+        comedyClub.Events.Add(tomorrowEvent);
+
         db.Halls.AddRange(bigHall, smallHall, cinema, comedyClub);
 
-        if (buyers.Count == 2)
+        if (buyers.Count == 3)
         {
             AddTicketsAndHolds(db, events, buyers[BuyerEmail], buyers[Buyer2Email], now);
             AddTodayTickets(db, todayEvent, comedyClub, buyers[BuyerEmail], buyers[Buyer2Email], now);
+            AddTomorrowTickets(db, tomorrowEvent, comedyClub, buyers[TomorrowBuyerEmail], now);
         }
 
         await db.SaveChangesAsync();
@@ -257,6 +272,25 @@ public static class DbSeeder
                     });
                 }
             }
+        }
+    }
+
+    // Two unused tickets side by side for homme@, the only tickets that account has.
+    private static void AddTomorrowTickets(AppDbContext db, Event ev, Hall hall, User owner, DateTime now)
+    {
+        var codeGenerator = new TicketCodeGenerator();
+
+        foreach (var number in new[] { 5, 6 })
+        {
+            db.Tickets.Add(new Ticket
+            {
+                Code = codeGenerator.Generate(),
+                Event = ev,
+                Seat = hall.Seats.Single(s => s.Row == 4 && s.Number == number),
+                User = owner,
+                Price = ev.Price,
+                PurchasedAt = now.AddHours(-2)
+            });
         }
     }
 

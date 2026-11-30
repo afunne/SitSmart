@@ -188,13 +188,20 @@ pane nii `Piletimyyk.Api` kui ka `Piletimyyk.Worker` olekusse _Start_. Frontendi
 
 ## <img src="https://api.iconify.design/lucide/users.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Testkasutajad
 
-| E-post                | Parool        | Roll                       |
-| --------------------- | ------------- | -------------------------- |
-| `admin@sitsmart.ee`   | `Admin123!`   | Admin                      |
-| `buyer@sitsmart.ee`   | `Buyer123!`   | Buyer                      |
-| `buyer2@sitsmart.ee`  | `Buyer123!`   | Buyer                      |
-| `control@sitsmart.ee` | `Control123!` | Controller                 |
-| `service@sitsmart.ee` | `Service123!` | Service (ainult Workerile) |
+| E-post                | Parool        | Roll                         |
+| --------------------- | ------------- | ---------------------------- |
+| `admin@sitsmart.ee`   | `Admin123!`   | Admin                        |
+| `buyer@sitsmart.ee`   | `Buyer123!`   | Buyer, piletid kehtivad täna |
+| `buyer2@sitsmart.ee`  | `Buyer123!`   | Buyer                        |
+| `homme@sitsmart.ee`   | `Buyer123!`   | Buyer, pilet kehtib homme    |
+| `control@sitsmart.ee` | `Control123!` | Controller                   |
+| `service@sitsmart.ee` | `Service123!` | Service (ainult Workerile)   |
+
+> [!TIP]
+> **Sissepääsu demo:** `control@` skaneerib `buyer@` pileti üritusele „Stand-up: täna õhtul”
+> → roheline **„Lubatud”**. `homme@` pilet → kollane **„Pilet kehtib alles …”** ja pilet jääb
+> kasutamata. „Täna” ja „homme” pannakse paika andmebaasi loomisel: enne demot teisel päeval
+> kustuta `sitsmart.db*` ja käivita API uuesti.
 
 > [!WARNING]
 > Need on ainult testkontod, mille `DbSeeder` loob arenduse andmebaasi. Ära kasuta neid paroole
@@ -450,10 +457,17 @@ projects_ and set both `Piletimyyk.Api` and `Piletimyyk.Worker` to _Start_. Run 
 | Email                 | Password      | Role                          |
 | --------------------- | ------------- | ----------------------------- |
 | `admin@sitsmart.ee`   | `Admin123!`   | Admin                         |
-| `buyer@sitsmart.ee`   | `Buyer123!`   | Buyer                         |
+| `buyer@sitsmart.ee`   | `Buyer123!`   | Buyer, tickets valid today    |
 | `buyer2@sitsmart.ee`  | `Buyer123!`   | Buyer                         |
+| `homme@sitsmart.ee`   | `Buyer123!`   | Buyer, ticket valid tomorrow  |
 | `control@sitsmart.ee` | `Control123!` | Controller                    |
 | `service@sitsmart.ee` | `Service123!` | Service (only for the Worker) |
+
+> [!TIP]
+> **Check-in demo:** `control@` scans a `buyer@` ticket for "Stand-up: täna õhtul"
+> → green **"Lubatud"**. A `homme@` ticket → amber **"Pilet kehtib alles …"** and the ticket stays
+> unused. "Today" and "tomorrow" are fixed when the database is created: before a demo on another
+> day, delete `sitsmart.db*` and start the API again.
 
 > [!WARNING]
 > These are test accounts only, created by `DbSeeder` in the development database. Don't use these
