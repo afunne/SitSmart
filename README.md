@@ -229,7 +229,7 @@ pane nii `Piletimyyk.Api` kui ka `Piletimyyk.Worker` olekusse _Start_. Frontendi
 | `GET`    | `/api/events/stats`                  | Admin            | Kõigi ürituste statistika                               |
 | `GET`    | `/api/tickets/my`                    | Buyer            | Enda piletid                                            |
 | `GET`    | `/api/tickets/{code}/qr`             | omanik või Admin | Pileti QR-kood (PNG)                                    |
-| `POST`   | `/api/tickets/{code}/check-in`       | Controller       | Pileti märkimine kasutatuks (409, kui juba kasutatud)   |
+| `POST`   | `/api/tickets/{code}/check-in`       | Controller       | Pileti märkimine kasutatuks (409, kui juba kasutatud; 422, kui üritus pole täna) |
 
 </details>
 
@@ -488,7 +488,7 @@ projects_ and set both `Piletimyyk.Api` and `Piletimyyk.Worker` to _Start_. Run 
 | `GET`    | `/api/events/stats`                  | Admin          | Statistics of all events                                    |
 | `GET`    | `/api/tickets/my`                    | Buyer          | Your tickets                                                |
 | `GET`    | `/api/tickets/{code}/qr`             | owner or Admin | The ticket's QR code (PNG)                                  |
-| `POST`   | `/api/tickets/{code}/check-in`       | Controller     | Mark the ticket as used (409 if it already was)             |
+| `POST`   | `/api/tickets/{code}/check-in`       | Controller     | Mark the ticket as used (409 if it already was; 422 if the event is not today) |
 
 </details>
 

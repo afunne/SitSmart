@@ -1,6 +1,6 @@
 namespace Piletimyyk.Api.Services;
 
-// Why a service call failed. Controllers map these to 404 / 400 / 409 / 403.
+// Why a service call failed. Controllers map these to 404 / 400 / 409 / 403 / 422.
 public enum ServiceErrorType
 {
     NotFound,
@@ -8,7 +8,11 @@ public enum ServiceErrorType
     Conflict,
 
     // The resource exists but belongs to someone else.
-    Forbidden
+    Forbidden,
+
+    /* The request is valid and the resource exists, but it can't be done right now
+       (e.g. a ticket checked in on the wrong day). */
+    Unprocessable
 }
 
 // Outcome of a service call without a return value.
@@ -42,6 +46,7 @@ public class ServiceResult
     public static ServiceResult Validation(string error) => new(false, error, ServiceErrorType.Validation);
     public static ServiceResult Conflict(string error) => new(false, error, ServiceErrorType.Conflict);
     public static ServiceResult Forbidden(string error) => new(false, error, ServiceErrorType.Forbidden);
+    public static ServiceResult Unprocessable(string error) => new(false, error, ServiceErrorType.Unprocessable);
 }
 
 // Outcome of a service call that returns a value on success.
@@ -70,4 +75,9 @@ public class ServiceResult<T> : ServiceResult
     public static ServiceResult<T> Conflict(string error, IReadOnlyDictionary<string, object?> errorData) =>
         new(false, default, error, ServiceErrorType.Conflict, errorData);
     public new static ServiceResult<T> Forbidden(string error) => new(false, default, error, ServiceErrorType.Forbidden);
+    public new static ServiceResult<T> Unprocessable(string error) => new(false, default, error, ServiceErrorType.Unprocessable);
+
+    // Unprocessable with extra fields for the client; see ServiceResult.ErrorData.
+    public static ServiceResult<T> Unprocessable(string error, IReadOnlyDictionary<string, object?> errorData) =>
+        new(false, default, error, ServiceErrorType.Unprocessable, errorData);
 }

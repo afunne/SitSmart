@@ -46,12 +46,14 @@ public class TicketsController : ControllerBase
         return this.ToFileResult(result, "image/png");
     }
 
-    // Marks the ticket as used. 409 if it was already used (the message says when).
+    /* Marks the ticket as used. 409 if it was already used (the message says when),
+       422 if the event is not today (reason "TooEarly" or "Expired"). */
     [HttpPost("{code}/check-in")]
     [Authorize(Roles = Roles.Controller)]
     [ProducesResponseType(typeof(CheckInResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<CheckInResultDto>> CheckIn(string code)
     {
         return this.ToActionResult(await _checkInService.CheckInAsync(code));

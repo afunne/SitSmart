@@ -21,12 +21,14 @@ public class PurchaseService : IPurchaseService
     private readonly AppDbContext _db;
     private readonly ITicketCodeGenerator _codeGenerator;
     private readonly ISeatNotifier _notifier;
+    private readonly EventClock _clock;
 
-    public PurchaseService(AppDbContext db, ITicketCodeGenerator codeGenerator, ISeatNotifier notifier)
+    public PurchaseService(AppDbContext db, ITicketCodeGenerator codeGenerator, ISeatNotifier notifier, EventClock clock)
     {
         _db = db;
         _codeGenerator = codeGenerator;
         _notifier = notifier;
+        _clock = clock;
     }
 
     public async Task<ServiceResult<TicketDto>> PurchaseAsync(int reservationId, int userId)
@@ -97,9 +99,11 @@ public class PurchaseService : IPurchaseService
 
         var ev = reservation.Event;
         var seat = reservation.Seat;
+        // StartTime comes from SQLite without a DateTimeKind; it's stored as UTC.
+        var startsAt = DateTime.SpecifyKind(ev.StartTime, DateTimeKind.Utc);
         return ServiceResult<TicketDto>.Ok(new TicketDto(
-            // StartTime comes from SQLite without a DateTimeKind; it's stored as UTC.
-            ticket.Id, ticket.Code, ev.Name, DateTime.SpecifyKind(ev.StartTime, DateTimeKind.Utc), ev.Hall.Name,
-            seat.Row, seat.Number, ticket.Price, ticket.PurchasedAt, ticket.UsedAt));
+            ticket.Id, ticket.Code, ev.Name, startsAt, ev.Hall.Name,
+            seat.Row, seat.Number, ticket.Price, ticket.PurchasedAt, ticket.UsedAt,
+            _clock.GetTicketStatus(startsAt, ticket.UsedAt, now)));
     }
 }

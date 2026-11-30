@@ -5,7 +5,7 @@ namespace Piletimyyk.Api.Controllers;
 
 /* Maps ServiceResult to HTTP responses. Errors are returned as ProblemDetails with the
    user-facing message in "detail" (and "message"):
-   NotFound → 404, Validation → 400, Conflict → 409, Forbidden → 403. */
+   NotFound → 404, Validation → 400, Conflict → 409, Forbidden → 403, Unprocessable → 422. */
 public static class ServiceResultExtensions
 {
     // 200 OK with the value, or the error response.
@@ -46,6 +46,7 @@ public static class ServiceResultExtensions
             ServiceErrorType.Validation => StatusCodes.Status400BadRequest,
             ServiceErrorType.Conflict => StatusCodes.Status409Conflict,
             ServiceErrorType.Forbidden => StatusCodes.Status403Forbidden,
+            ServiceErrorType.Unprocessable => StatusCodes.Status422UnprocessableEntity,
             _ => StatusCodes.Status500InternalServerError
         };
 

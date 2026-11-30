@@ -73,6 +73,15 @@ builder.Services.AddOptions<ReservationOptions>()
     .Validate(o => o.HoldMinutes > 0, "Reservations:HoldMinutes must be greater than 0.")
     .ValidateOnStart();
 
+builder.Services.AddOptions<CheckInOptions>()
+    .Bind(builder.Configuration.GetSection(CheckInOptions.SectionName))
+    .Validate(o => TimeZoneInfo.TryFindSystemTimeZoneById(o.TimeZone, out _),
+        "CheckIn:TimeZone is not a known time zone (use e.g. \"Europe/Tallinn\").")
+    .Validate(o => o.OpensMinutesBefore >= 0 && o.ClosesHoursAfter >= 0,
+        "CheckIn:OpensMinutesBefore and CheckIn:ClosesHoursAfter can't be negative.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<EventClock>();
+
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IHallService, HallService>();

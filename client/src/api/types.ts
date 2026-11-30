@@ -123,6 +123,12 @@ export interface ReservationDto {
 
 // ---- Tickets (Dtos/TicketDto.cs) ----
 
+/**
+ * Ticket state from the API (Europe/Tallinn days): Active = event today and not scanned,
+ * Upcoming = a later day, Used = scanned, Expired = the day passed without a scan.
+ */
+export type TicketStatus = 'Active' | 'Upcoming' | 'Used' | 'Expired'
+
 /** Returned by POST /api/reservations/{id}/purchase and GET /api/tickets/my. usedAt: null until scanned. */
 export interface TicketDto {
   id: number
@@ -135,6 +141,7 @@ export interface TicketDto {
   price: number
   purchasedAt: IsoDateTime
   usedAt: IsoDateTime | null
+  status: TicketStatus
 }
 
 // ---- Check-in (Dtos/CheckInResultDto.cs) ----

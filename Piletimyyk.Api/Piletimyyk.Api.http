@@ -13,6 +13,8 @@
 @host = http://localhost:5237
 @unknownId = 999999
 @unknownCode = NOSUCHCODE00
+# An unused ticket of the seeded past concert (see section 8, "a ticket whose event day has passed")
+@pastTicketCode = PASTE_EXPIRED_CODE
 
 
 ### ===== 1. Login (users from DbSeeder) =====
@@ -386,19 +388,63 @@ Authorization: Bearer {{loginBuyer.response.body.$.token}}
 # Expected: 401
 POST {{host}}/api/tickets/{{purchaseA.response.body.$.code}}/check-in
 
-### Controller checks the ticket in
-# Expected: 200
-POST {{host}}/api/tickets/{{purchaseA.response.body.$.code}}/check-in
-Authorization: Bearer {{loginControl.response.body.$.token}}
-
-### Check the same ticket in again
-# Expected: 409 (already used; the message and "usedAt" say when)
+### Controller checks in seat A, whose event is 30 days away
+# Expected: 422 (reason "TooEarly", "Pilet kehtib alles dd.MM.yyyy."; the ticket stays unused)
 POST {{host}}/api/tickets/{{purchaseA.response.body.$.code}}/check-in
 Authorization: Bearer {{loginControl.response.body.$.token}}
 
 ### Check-in of an unknown ticket
 # Expected: 404
 POST {{host}}/api/tickets/{{unknownCode}}/check-in
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### Check-in of a ticket whose event day has passed
+# Put the code of a ticket with "status": "Expired" (the seeded past concert) from
+# "Buyer's tickets" above into @pastTicketCode at the top of the file first.
+# Expected: 422 (reason "Expired", "Pilet on aegunud - üritus oli dd.MM.yyyy.")
+POST {{host}}/api/tickets/{{pastTicketCode}}/check-in
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### Today's event: starts in 30 minutes, in the same hall
+# (Run this before 23:30 Tallinn time, otherwise the event is tomorrow and check-in gives 422.)
+# Expected: 201
+# @name todayEvent
+POST {{host}}/api/events
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Tänane proovietendus",
+  "description": "Loodud failist Piletimyyk.Api.http, sisse pääseb täna.",
+  "imageUrl": null,
+  "startsAt": "{{$datetime iso8601 30 m}}",
+  "hallId": {{createHall.response.body.$.id}},
+  "price": 5.00
+}
+
+### Buyer holds a seat at today's event
+# Expected: 201
+# @name reserveToday
+POST {{host}}/api/events/{{todayEvent.response.body.$.id}}/reservations
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+Content-Type: application/json
+
+{ "seatId": {{seatMap.response.body.$.seats[0].seatId}} }
+
+### Buyer buys it
+# Expected: 200 ("status": "Active")
+# @name purchaseToday
+POST {{host}}/api/reservations/{{reserveToday.response.body.$.id}}/purchase
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+
+### Controller checks today's ticket in
+# Expected: 200
+POST {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check-in
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### Check the same ticket in again
+# Expected: 409 (already used; the message and "usedAt" say when)
+POST {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check-in
 Authorization: Bearer {{loginControl.response.body.$.token}}
 
 
