@@ -1,9 +1,8 @@
 // TypeScript types for the API DTOs. ASP.NET serializes properties in camelCase and
 // DateTime values as ISO 8601 strings (UTC values end in "Z"), so dates are typed as string.
 //
-// Auth, halls, events, seats, reservations and tickets match Piletimyyk.Api/Dtos. Statistics
-// don't exist in the backend yet; they are based on the EF models in Piletimyyk.Api/Models
-// and must be kept in sync once that endpoint is written.
+// Every type here matches a DTO in Piletimyyk.Api/Dtos (HallType: Piletimyyk.Api/Models/HallType.cs),
+// including a few the client doesn't use yet (MeResponse, UpdateEventRequest), so they stay in sync.
 
 export type Role = 'Admin' | 'Buyer' | 'Controller' | 'Service'
 
