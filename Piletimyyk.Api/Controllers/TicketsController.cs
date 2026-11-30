@@ -47,7 +47,7 @@ public class TicketsController : ControllerBase
     }
 
     /* Marks the ticket as used. 409 if it was already used (the message says when),
-       422 if the event is not today (reason "TooEarly" or "Expired"). */
+       422 if it's outside the entry window (reason "TooEarly" or "Expired"). */
     [HttpPost("{code}/check-in")]
     [Authorize(Roles = Roles.Controller)]
     [ProducesResponseType(typeof(CheckInResultDto), StatusCodes.Status200OK)]

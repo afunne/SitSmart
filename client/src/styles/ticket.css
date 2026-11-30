@@ -161,6 +161,21 @@
 
 /* ---- Used ---- */
 
+/* "Soovitame saabuda 15 minutit enne algust (kell 18:45)." */
+.ticket-advice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--ticket-muted);
+}
+
+.ticket-advice .ti {
+  flex: none;
+  font-size: 18px;
+}
+
 .ticket-stamp {
   position: absolute;
   top: 18px;

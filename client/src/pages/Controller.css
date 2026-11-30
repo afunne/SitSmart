@@ -197,6 +197,15 @@
   color: var(--seat-reserved);
 }
 
+/* A real ticket at the wrong time (too early, or the entry window has closed). */
+.checkin-result--warning {
+  background: var(--warning);
+}
+
+.checkin-result--warning .checkin-result-icon {
+  color: var(--warning);
+}
+
 /* ---- Counters ---- */
 
 .checkin-counts {

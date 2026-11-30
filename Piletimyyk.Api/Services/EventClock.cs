@@ -3,17 +3,18 @@ using Piletimyyk.Api.Dtos;
 
 namespace Piletimyyk.Api.Services;
 
-/* Converts UTC times to the venue's local time (CheckIn:TimeZone, Europe/Tallinn) and decides
-   on which day a ticket is valid. The database and the API keep UTC; only "which calendar day
-   is it" needs the local time zone, because a 23:30 event is "today" in Tallinn while it may
-   already be tomorrow in UTC (or the other way around). */
+/* Converts UTC times to the venue's local time (CheckIn:TimeZone, Europe/Tallinn) and knows the
+   entry window of an event. The database and the API keep UTC; the local time zone is only
+   needed for "which calendar day is it" and for the times shown in messages. */
 public class EventClock
 {
     private readonly TimeZoneInfo _timeZone;
+    private readonly CheckInOptions _options;
 
     public EventClock(IOptions<CheckInOptions> options)
     {
-        _timeZone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.TimeZone);
+        _options = options.Value;
+        _timeZone = TimeZoneInfo.FindSystemTimeZoneById(_options.TimeZone);
     }
 
     // A UTC time as the venue's local time.
@@ -28,15 +29,17 @@ public class EventClock
         return DateOnly.FromDateTime(ToLocal(utc));
     }
 
-    // Midnight at the start of a local calendar day, as UTC.
-    public DateTime StartOfLocalDayUtc(DateOnly day)
+    /* When the doors open (start - OpensMinutesBefore) and when check-in closes
+       (start + ClosesHoursAfter), both UTC. The window is plain UTC time, so an event at 23:30
+       can still be checked in at 00:30 the next day. */
+    public (DateTime Opens, DateTime Closes) GetEntryWindow(DateTime eventStartUtc)
     {
-        var local = DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified);
-        return TimeZoneInfo.ConvertTimeToUtc(local, _timeZone);
+        var start = DateTime.SpecifyKind(eventStartUtc, DateTimeKind.Utc);
+        return (start.AddMinutes(-_options.OpensMinutesBefore), start.AddHours(_options.ClosesHoursAfter));
     }
 
-    /* Used: it was scanned. Otherwise by the event's local day compared to today:
-       same day Active, a later day Upcoming, an earlier day Expired. */
+    /* Used: it was scanned. Expired: the entry window has closed without a scan. Active: the
+       event is today (venue time) or its window is already open. Upcoming: a later day. */
     public TicketStatus GetTicketStatus(DateTime eventStartUtc, DateTime? usedAt, DateTime utcNow)
     {
         if (usedAt.HasValue)
@@ -44,14 +47,15 @@ public class EventClock
             return TicketStatus.Used;
         }
 
-        var eventDay = LocalDate(eventStartUtc);
-        var today = LocalDate(utcNow);
+        var (opens, closes) = GetEntryWindow(eventStartUtc);
 
-        if (eventDay > today)
+        if (utcNow > closes)
         {
-            return TicketStatus.Upcoming;
+            return TicketStatus.Expired;
         }
 
-        return eventDay == today ? TicketStatus.Active : TicketStatus.Expired;
+        return utcNow >= opens || LocalDate(eventStartUtc) <= LocalDate(utcNow)
+            ? TicketStatus.Active
+            : TicketStatus.Upcoming;
     }
 }

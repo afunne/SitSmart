@@ -125,7 +125,7 @@ export interface ReservationDto {
 
 /**
  * Ticket state from the API (Europe/Tallinn days): Active = event today and not scanned,
- * Upcoming = a later day, Used = scanned, Expired = the day passed without a scan.
+ * Upcoming = a later day, Used = scanned, Expired = the entry window closed without a scan.
  */
 export type TicketStatus = 'Active' | 'Upcoming' | 'Used' | 'Expired'
 
@@ -158,6 +158,15 @@ export interface CheckInResultDto {
 /** Extra field in the 409 ProblemDetails of check-in: when the ticket was first used. */
 export interface CheckInConflict {
   usedAt?: IsoDateTime
+}
+
+/**
+ * Extra fields of the 422 from POST /api/tickets/{code}/check-in: the ticket is outside the
+ * entry window. validFrom (doors open, UTC) only with TooEarly. The message is in "detail".
+ */
+export interface CheckInRejection {
+  reason?: 'TooEarly' | 'Expired'
+  validFrom?: IsoDateTime
 }
 
 // ---- Admin statistics (Dtos/EventStatsDto.cs) ----

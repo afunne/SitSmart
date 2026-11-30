@@ -18,7 +18,7 @@ public record TicketDto(
 // Sent as the name ("Active"), like the other enums.
 public enum TicketStatus
 {
-    // The event is today (venue time) and the ticket hasn't been scanned.
+    // The event is today (venue time), its entry window hasn't closed, and the ticket hasn't been scanned.
     Active,
 
     // The event is on a later day.
@@ -27,6 +27,6 @@ public enum TicketStatus
     // The ticket was scanned at the door.
     Used,
 
-    // The event day has passed and the ticket was never scanned.
+    // The entry window has closed (CheckIn:ClosesHoursAfter) and the ticket was never scanned.
     Expired
 }

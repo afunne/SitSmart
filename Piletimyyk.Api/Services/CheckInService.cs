@@ -9,8 +9,9 @@ public interface ICheckInService
 {
     /* Marks the ticket as used. NotFound: no such ticket. Conflict: it was already used
        (the message includes when, and ErrorData["usedAt"] has the UTC time).
-       Unprocessable: the event is not today in venue time; ErrorData["reason"] is "TooEarly"
-       (with "validFrom", UTC) or "Expired". The ticket stays unused in both cases. */
+       Unprocessable: now is outside the entry window (doors open CheckIn:OpensMinutesBefore
+       before the start, check-in closes CheckIn:ClosesHoursAfter after it); ErrorData["reason"]
+       is "TooEarly" (with "validFrom", UTC) or "Expired". The ticket stays unused in both cases. */
     Task<ServiceResult<CheckInResultDto>> CheckInAsync(string code);
 }
 
@@ -54,10 +55,10 @@ public class CheckInService : ICheckInService
             return AlreadyUsed(ticket.UsedAt.Value);
         }
 
-        var wrongDay = CheckEventDay(ticket.StartTime, now);
-        if (wrongDay is not null)
+        var outsideWindow = CheckEntryWindow(ticket.StartTime, now);
+        if (outsideWindow is not null)
         {
-            return wrongDay;
+            return outsideWindow;
         }
 
         // A single conditional UPDATE instead of read-then-save: if two controllers scan the
@@ -81,32 +82,43 @@ public class CheckInService : ICheckInService
             new CheckInResultDto(ticket.Code, ticket.EventName, ticket.Row, ticket.Number, now));
     }
 
-    // Null when the event is today in venue time, otherwise the 422 to return.
-    private ServiceResult<CheckInResultDto>? CheckEventDay(DateTime eventStartUtc, DateTime now)
+    /* Null when now is inside the event's entry window (EventClock.GetEntryWindow), otherwise
+       the 422 to return. The message depends on whether the event is today in venue time:
+       "doors open at 18:00" on the day, "valid from 04.12.2026" on an earlier day. */
+    private ServiceResult<CheckInResultDto>? CheckEntryWindow(DateTime eventStartUtc, DateTime now)
     {
+        var (opens, closes) = _clock.GetEntryWindow(eventStartUtc);
         var eventDay = _clock.LocalDate(eventStartUtc);
         var today = _clock.LocalDate(now);
-        var date = eventDay.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
 
-        if (eventDay > today)
+        if (now < opens)
         {
+            var message = eventDay > today
+                ? $"Pilet kehtib alles {FormatDate(eventDay)}."
+                : $"Liiga vara - uksed avatakse {_clock.ToLocal(opens):HH:mm}.";
             return ServiceResult<CheckInResultDto>.Unprocessable(
-                $"Pilet kehtib alles {date}.",
-                new Dictionary<string, object?>
-                {
-                    ["reason"] = "TooEarly",
-                    ["validFrom"] = _clock.StartOfLocalDayUtc(eventDay)
-                });
+                message,
+                new Dictionary<string, object?> { ["reason"] = "TooEarly", ["validFrom"] = opens });
         }
 
-        if (eventDay < today)
+        if (now > closes)
         {
+            // An event that ended tonight is "over"; one from an earlier day says which day it was.
+            var closedToday = _clock.LocalDate(closes) == today;
+            var message = closedToday
+                ? "Pilet on aegunud - üritus on lõppenud."
+                : $"Pilet on aegunud - üritus oli {FormatDate(eventDay)}.";
             return ServiceResult<CheckInResultDto>.Unprocessable(
-                $"Pilet on aegunud - üritus oli {date}.",
+                message,
                 new Dictionary<string, object?> { ["reason"] = "Expired" });
         }
 
         return null;
+    }
+
+    private static string FormatDate(DateOnly day)
+    {
+        return day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
     }
 
     private static ServiceResult<CheckInResultDto> AlreadyUsed(DateTime usedAtFromDb)

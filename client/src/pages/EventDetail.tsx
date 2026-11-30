@@ -32,6 +32,7 @@ import ErrorCallout from '../components/ErrorCallout.tsx'
 import SeatMap from '../components/SeatMap.tsx'
 import { useSeatSocket, type SeatMessage } from '../hooks/useSeatSocket.ts'
 import { defaultEventImage } from '../utils/defaultEventImage.ts'
+import { arrivalAdvice } from '../utils/entry.ts'
 import { hallTypeInfo } from '../utils/hallType.ts'
 import { SEAT_STATE_TEXT, formatLongDateTime, formatPrice, rowLabel, seatName } from '../utils/format.ts'
 import './EventDetail.css'
@@ -248,15 +249,24 @@ export default function EventDetail() {
     if (purchasing || selected.length === 0) return
     setPurchasing(true)
     let bought = 0
+    let startsAt: string | null = null
     try {
       for (const reservation of selected) {
-        await apiFetch<TicketDto>(`/api/reservations/${reservation.id}/purchase`, { method: 'POST' })
+        const ticket = await apiFetch<TicketDto>(`/api/reservations/${reservation.id}/purchase`, { method: 'POST' })
         bought++
+        startsAt = ticket.startsAt
         updateSeat(reservation.seatId, 'Sold')
         setReservations((prev) => prev.filter((r) => r.id !== reservation.id))
       }
       // The toast stays up on /my-tickets, so there is no need to wait here.
-      toast.success(bought === 1 ? 'Pilet ostetud!' : 'Piletid ostetud!')
+      toast.success(bought === 1 ? 'Pilet ostetud!' : 'Piletid ostetud!', {
+        description: startsAt ? (
+          <span className="toast-advice">
+            <i className="ti ti-clock" aria-hidden="true" />
+            {arrivalAdvice(startsAt)}
+          </span>
+        ) : undefined,
+      })
       navigate('/my-tickets')
     } catch (err) {
       const reason = errorMessage(err)

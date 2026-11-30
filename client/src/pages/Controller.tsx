@@ -3,7 +3,8 @@ import { Button, Container, Heading, Section, Text, TextField } from '@radix-ui/
 import { toast } from 'sonner'
 import { ApiError, apiFetch } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
-import type { CheckInConflict, CheckInResultDto, EventDto, EventStatsDto } from '../api/types.ts'
+import type { CheckInConflict, CheckInRejection, CheckInResultDto, EventDto, EventStatsDto } from '../api/types.ts'
+import { doorsOpenAt } from '../utils/entry.ts'
 import { formatDateTime, formatTime, formatWeekdayDate, rowLabel } from '../utils/format.ts'
 import './Controller.css'
 
@@ -11,6 +12,8 @@ type CheckResult =
   | { kind: 'allowed'; ticket: CheckInResultDto }
   | { kind: 'used'; code: string; usedAt?: string }
   | { kind: 'unknown'; code: string }
+  // 422: a valid ticket outside its entry window; message is the API's ("Liiga vara - …").
+  | { kind: 'early' | 'expired'; code: string; message: string }
 
 /** html5-qrcode finds its container by id. */
 const SCANNER_ID = 'checkin-qr-reader'
@@ -109,6 +112,10 @@ export default function Controller() {
       } else if (err instanceof ApiError && err.status === 404) {
         setResult({ kind: 'unknown', code: normalized })
         setRejected(n => n + 1)
+      } else if (err instanceof ApiError && err.status === 422) {
+        // Not counted as rejected: the ticket is fine, it's just not its time (the buyer may come back).
+        const reason = (err.body as CheckInRejection | undefined)?.reason
+        setResult({ kind: reason === 'Expired' ? 'expired' : 'early', code: normalized, message: err.message })
       } else {
         setResult(null)
         toast.error(errorMessage(err))
@@ -221,7 +228,8 @@ export default function Controller() {
             {doorEvents?.events.length === 0 && <option value="">Tulevasi üritusi pole</option>}
             {doorEvents?.events.map(ev => (
               <option key={ev.id} value={ev.id}>
-                {ev.name} · {doorEvents.today ? '' : `${formatWeekdayDate(ev.startsAt)} `}{formatTime(ev.startsAt)}
+                {ev.name} · {doorEvents.today ? '' : `${formatWeekdayDate(ev.startsAt)} · `}
+                Algus {formatTime(ev.startsAt)} · uksed {formatTime(doorsOpenAt(ev.startsAt))}
               </option>
             ))}
           </select>
@@ -299,7 +307,7 @@ export default function Controller() {
   )
 }
 
-/** Green, red or grey card; each has its own icon and word, so the result doesn't rely on color. */
+/** Green, red, amber or grey card; each has its own icon and word, so the result doesn't rely on color. */
 function ResultCard({ result }: { result: CheckResult }) {
   switch (result.kind) {
     case 'allowed':
@@ -336,6 +344,18 @@ function ResultCard({ result }: { result: CheckResult }) {
           <span className="checkin-result-icon"><i className="ti ti-question-mark" aria-hidden="true" /></span>
           <div className="checkin-result-text">
             <p className="checkin-result-title">Tundmatu pilet</p>
+            <Text as="p" size="2">{result.code}</Text>
+          </div>
+        </div>
+      )
+    case 'early':
+    case 'expired':
+      return (
+        <div className="checkin-result checkin-result--warning">
+          <span className="checkin-result-icon"><i className="ti ti-clock" aria-hidden="true" /></span>
+          <div className="checkin-result-text">
+            <p className="checkin-result-title">{result.kind === 'early' ? 'Liiga vara' : 'Pilet on aegunud'}</p>
+            <Text as="p" size="3" weight="medium" className="tabular">{result.message}</Text>
             <Text as="p" size="2">{result.code}</Text>
           </div>
         </div>

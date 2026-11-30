@@ -34,3 +34,10 @@ html [data-sonner-toast][data-type='error'] {
 html [data-sonner-toast][data-type='error'] [data-icon] {
   color: var(--error);
 }
+
+/* A line with an icon in the toast description (e.g. the arrival advice after a purchase). */
+.toast-advice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

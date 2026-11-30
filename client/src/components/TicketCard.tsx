@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Card, Flex, Skeleton, Spinner } from '@radix-ui/themes'
 import { apiFetchBlob } from '../api/client.ts'
 import type { TicketDto } from '../api/types.ts'
+import { arrivalAdvice } from '../utils/entry.ts'
 import { formatDateTime, formatPrice, rowLabel } from '../utils/format.ts'
 import '../styles/ticket.css'
 
@@ -74,6 +75,12 @@ export default function TicketCard({ ticket }: { ticket: TicketDto }) {
               <dd className="tabular">{formatPrice(ticket.price)}</dd>
             </div>
           </dl>
+          {(ticket.status === 'Active' || ticket.status === 'Upcoming') && (
+            <p className="ticket-advice">
+              <i className="ti ti-clock" aria-hidden="true" />
+              {arrivalAdvice(ticket.startsAt)}
+            </p>
+          )}
           {used && <span className="ticket-stamp">KASUTATUD</span>}
         </div>
 

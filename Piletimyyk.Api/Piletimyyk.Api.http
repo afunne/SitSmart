@@ -398,10 +398,11 @@ Authorization: Bearer {{loginControl.response.body.$.token}}
 POST {{host}}/api/tickets/{{unknownCode}}/check-in
 Authorization: Bearer {{loginControl.response.body.$.token}}
 
-### Check-in of a ticket whose event day has passed
+### Check-in after the entry window (start + 3 h) has closed
 # Put the code of a ticket with "status": "Expired" (the seeded past concert) from
 # "Buyer's tickets" above into @pastTicketCode at the top of the file first.
-# Expected: 422 (reason "Expired", "Pilet on aegunud - üritus oli dd.MM.yyyy.")
+# Expected: 422 (reason "Expired", "Pilet on aegunud - üritus oli dd.MM.yyyy."; an event that
+# ended earlier today says "Pilet on aegunud - üritus on lõppenud.")
 POST {{host}}/api/tickets/{{pastTicketCode}}/check-in
 Authorization: Bearer {{loginControl.response.body.$.token}}
 
@@ -437,7 +438,7 @@ Content-Type: application/json
 POST {{host}}/api/reservations/{{reserveToday.response.body.$.id}}/purchase
 Authorization: Bearer {{loginBuyer.response.body.$.token}}
 
-### Controller checks today's ticket in
+### Controller checks today's ticket in (on time: the doors opened 60 min before the start)
 # Expected: 200
 POST {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check-in
 Authorization: Bearer {{loginControl.response.body.$.token}}
@@ -445,6 +446,44 @@ Authorization: Bearer {{loginControl.response.body.$.token}}
 ### Check the same ticket in again
 # Expected: 409 (already used; the message and "usedAt" say when)
 POST {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check-in
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### Later today: an event in 3 hours, so the doors (60 min before) open in 2 hours
+# (Run this before 21:00 Tallinn time, otherwise the event is tomorrow and the message says
+# "Pilet kehtib alles ..." instead.)
+# Expected: 201
+# @name laterEvent
+POST {{host}}/api/events
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Hilisem proovietendus",
+  "description": "Loodud failist Piletimyyk.Api.http, uksed avatakse 2 tunni pärast.",
+  "imageUrl": null,
+  "startsAt": "{{$datetime iso8601 3 h}}",
+  "hallId": {{createHall.response.body.$.id}},
+  "price": 5.00
+}
+
+### Buyer holds a seat at the later event
+# Expected: 201
+# @name reserveLater
+POST {{host}}/api/events/{{laterEvent.response.body.$.id}}/reservations
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+Content-Type: application/json
+
+{ "seatId": {{seatMap.response.body.$.seats[0].seatId}} }
+
+### Buyer buys it
+# Expected: 200 ("status": "Active": today, even though the doors aren't open yet)
+# @name purchaseLater
+POST {{host}}/api/reservations/{{reserveLater.response.body.$.id}}/purchase
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+
+### Controller checks it in before the doors open
+# Expected: 422 (reason "TooEarly", "Liiga vara - uksed avatakse HH:mm.", "validFrom" = doors; stays unused)
+POST {{host}}/api/tickets/{{purchaseLater.response.body.$.code}}/check-in
 Authorization: Bearer {{loginControl.response.body.$.token}}
 
 
