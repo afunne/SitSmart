@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Card, Flex, Skeleton, Spinner } from '@radix-ui/themes'
+import { Badge, Card, Flex, Skeleton, Spinner, VisuallyHidden } from '@radix-ui/themes'
 import { apiFetchBlob } from '../api/client.ts'
 import type { TicketDto } from '../api/types.ts'
 import { arrivalAdvice } from '../utils/entry.ts'
-import { formatDateTime, formatPrice, rowLabel } from '../utils/format.ts'
+import { formatDate, formatDateTime, formatPrice, rowLabel } from '../utils/format.ts'
 import '../styles/ticket.css'
 
 /**
@@ -45,16 +45,41 @@ function TicketQr({ code }: { code: string }) {
   )
 }
 
-/** A printable ticket: event info, a perforated edge, and the QR stub with the code. */
+/** The status badge's text and the ticket's modifier class (ticket.css). */
+function statusInfo(ticket: TicketDto): { badge: string; className: string } {
+  switch (ticket.status) {
+    case 'Active':
+      return { badge: 'Kehtib täna', className: 'ticket--active' }
+    case 'Upcoming':
+      return { badge: `Kehtib alates ${formatDate(ticket.startsAt)}`, className: 'ticket--upcoming' }
+    case 'Used':
+      return {
+        badge: ticket.usedAt ? `Kasutatud ${formatDateTime(ticket.usedAt)}` : 'Kasutatud',
+        className: 'ticket--inactive',
+      }
+    case 'Expired':
+      return { badge: 'Aegunud', className: 'ticket--inactive' }
+  }
+}
+
+/**
+ * A printable ticket: status badge, event info, a perforated edge, and the QR stub with the code.
+ * Today's ticket has a Light Ruby frame and a larger QR; a used or expired one is grey and its QR
+ * is hidden, so it isn't shown at the door by mistake.
+ */
 export default function TicketCard({ ticket }: { ticket: TicketDto }) {
-  const used = ticket.usedAt !== null
+  const { badge, className } = statusInfo(ticket)
+  const showQr = ticket.status === 'Active' || ticket.status === 'Upcoming'
   return (
-    <article className={used ? 'ticket ticket--used' : 'ticket'}>
+    <article className={`ticket ${className}`}>
       <div className="ticket-body">
         <div className="ticket-info">
-          <span className="ticket-logo">
-            <img src="/img/Sitsmart_logo.png" alt="SitSmart" />
-          </span>
+          <div className="ticket-top">
+            <span className="ticket-logo">
+              <img src="/img/Sitsmart_logo.png" alt="SitSmart" />
+            </span>
+            <Badge size="2" variant="solid" radius="full" className="ticket-badge">{badge}</Badge>
+          </div>
           <h2 className="ticket-title">{ticket.eventName}</h2>
           <span className="ticket-when tabular">{formatDateTime(ticket.startsAt)}</span>
           <dl className="ticket-details">
@@ -75,17 +100,23 @@ export default function TicketCard({ ticket }: { ticket: TicketDto }) {
               <dd className="tabular">{formatPrice(ticket.price)}</dd>
             </div>
           </dl>
-          {(ticket.status === 'Active' || ticket.status === 'Upcoming') && (
+          {showQr && (
             <p className="ticket-advice">
               <i className="ti ti-clock" aria-hidden="true" />
               {arrivalAdvice(ticket.startsAt)}
             </p>
           )}
-          {used && <span className="ticket-stamp">KASUTATUD</span>}
         </div>
 
         <div className="ticket-stub">
-          <TicketQr code={ticket.code} />
+          {showQr ? (
+            <TicketQr code={ticket.code} />
+          ) : (
+            <span className="ticket-qr-hidden">
+              <i className="ti ti-qrcode-off" aria-hidden="true" />
+              <VisuallyHidden>QR-kood peidetud, pilet ei kehti enam</VisuallyHidden>
+            </span>
+          )}
           <span className="ticket-code">{ticket.code}</span>
         </div>
       </div>

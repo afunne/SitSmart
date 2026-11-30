@@ -10,6 +10,13 @@ export function formatDateTime(iso: string): string {
   return dateTimeFormat.format(new Date(iso))
 }
 
+const dateFormat = new Intl.DateTimeFormat('et-EE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+
+/** "04.12.2026" in the browser's time zone. */
+export function formatDate(iso: string): string {
+  return dateFormat.format(new Date(iso))
+}
+
 const dayFormat = new Intl.DateTimeFormat('et-EE', { day: '2-digit' })
 const monthShortFormat = new Intl.DateTimeFormat('et-EE', { month: 'short' })
 

@@ -10,7 +10,6 @@
   --ticket-surface: var(--mist);
   --ticket-perforation: #C9B8DB;
   --ticket-cutout: var(--ink);           /* the notches show the page behind the ticket */
-  --ticket-stamp: var(--seat-sold);      /* 9.6:1 on Mist */
   --ticket-qr-size: 203px;               /* 29 modules × 7 px: whole pixels per module, so it stays sharp; at least 200 px to scan */
 
   container-type: inline-size;
@@ -159,7 +158,7 @@
   letter-spacing: 0.08em;
 }
 
-/* ---- Used ---- */
+/* ---- Arrival advice ---- */
 
 /* "Soovitame saabuda 15 minutit enne algust (kell 18:45)." */
 .ticket-advice {
@@ -176,24 +175,61 @@
   font-size: 18px;
 }
 
-.ticket-stamp {
-  position: absolute;
-  top: 18px;
-  right: 20px;
-  padding: 4px 12px;
-  border: 3px solid var(--ticket-stamp);
-  border-radius: 8px;
-  color: var(--ticket-stamp);
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: 0.1em;
-  transform: rotate(-8deg);
-  pointer-events: none;
+/* ---- Status (TicketDto.status) ---- */
+
+/* Logo on the left, status badge on the right (under the logo when there's no room). */
+.ticket-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
 }
 
-/* Still readable (a controller may need it), but clearly not a ticket to show at the door. */
-.ticket--used .ticket-qr {
-  opacity: 0.3;
+/* Set here rather than with Radix's color prop: Radix tunes its badge colors for the dark page,
+   and this badge sits on the light ticket. */
+.ticket .ticket-badge {
+  background-color: var(--ticket-badge-bg);
+  color: var(--ticket-badge-text);
+}
+
+/* Today: the one to show at the door. Light Ruby frame (box-shadow, so the layout and the
+   notches don't move) and a larger QR, 29 modules × 8 px. Ink Purple on green: 8.6:1. */
+.ticket--active {
+  --ticket-badge-bg: var(--success);
+  --ticket-badge-text: var(--ink);
+  --ticket-qr-size: 232px;
+}
+
+.ticket--active .ticket-body {
+  box-shadow: 0 0 0 3px var(--ruby);
+}
+
+/* Off White on Royal Purple: 11.6:1. */
+.ticket--upcoming {
+  --ticket-badge-bg: var(--royal);
+  --ticket-badge-text: var(--off-white);
+}
+
+/* Used or expired: grey and faded, still readable, with no QR code to show by mistake. */
+.ticket--inactive {
+  --ticket-badge-bg: var(--ticket-perforation);
+  --ticket-badge-text: var(--ink);
+}
+
+.ticket--inactive .ticket-body {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+.ticket-qr-hidden {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  font-size: 56px;
+  color: var(--ticket-muted);
 }
 
 /* ---- Narrow: stub under the info ---- */
@@ -224,6 +260,14 @@
   }
 }
 
+/* ---- Tabs on "Minu piletid" ----
+   The four tabs with counts don't fit in one row on a phone, and Radix would scroll them sideways,
+   hiding "Aegunud" off screen. Wrapping keeps every tab visible. */
+
+.ticket-tabs {
+  flex-wrap: wrap;
+}
+
 /* ---- Print: only the tickets, black on white ----
    Scoped with :has(.ticket) because Vite keeps this file loaded after leaving the page, and
    other pages should still print normally. */
@@ -246,11 +290,19 @@
     --ticket-muted: #000;
     --ticket-surface: #fff;
     --ticket-perforation: #000;
-    --ticket-stamp: #000;
   }
 
-  .ticket-body {
+  .ticket-body,
+  .ticket--active .ticket-body {
     border: 1px solid #000;
+    box-shadow: none;
+  }
+
+  /* Browsers don't print backgrounds by default: an outlined badge with black text instead. */
+  .ticket .ticket-badge {
+    background: none;
+    color: #000;
+    box-shadow: inset 0 0 0 1px #000;
   }
 
   /* The notches would cut into the border; on paper the dashed line is enough. */
