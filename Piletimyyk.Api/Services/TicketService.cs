@@ -64,8 +64,8 @@ public class TicketService : ITicketService
             })
             .ToListAsync();
 
-        // SQLite doesn't store DateTimeKind; times are saved as UTC, so mark them as such
-        // (otherwise they serialize without the "Z"). Status is computed here, not in SQL,
+        // The database (SQLite, MariaDB) doesn't store DateTimeKind; times are saved as UTC, so mark
+        // them as such (otherwise they serialize without the "Z"). Status is computed here, not in SQL,
         // because it needs the venue time zone.
         var now = DateTime.UtcNow;
         var tickets = rows.Select(t =>

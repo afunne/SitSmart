@@ -122,7 +122,7 @@ public class PurchaseService : IPurchaseService
 
         var ev = reservation.Event;
         var seat = reservation.Seat;
-        // StartTime comes from SQLite without a DateTimeKind; it's stored as UTC.
+        // StartTime comes from the database without a DateTimeKind; it's stored as UTC.
         var startsAt = DateTime.SpecifyKind(ev.StartTime, DateTimeKind.Utc);
         return ServiceResult<TicketDto>.Ok(new TicketDto(
             ticket.Id, ticket.Code, ev.Name, startsAt, ev.Hall.Name,

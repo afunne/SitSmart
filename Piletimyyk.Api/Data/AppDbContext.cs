@@ -3,9 +3,16 @@ using Piletimyyk.Api.Models;
 
 namespace Piletimyyk.Api.Data;
 
+/* The model, and the SQLite context: its migrations are in Migrations/. MariaDB uses
+   MySqlAppDbContext, which has the same model and its own migrations. */
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
+
+    // For MySqlAppDbContext, whose options are DbContextOptions<MySqlAppDbContext>.
+    protected AppDbContext(DbContextOptions options) : base(options)
     {
     }
 

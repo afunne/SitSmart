@@ -108,7 +108,9 @@ flowchart LR
   <tr>
     <th align="left">Andmebaas</th>
     <td>
-      <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite">
+      <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite"> vaikimisi,
+      <img src="https://img.shields.io/badge/MariaDB-003545?logo=mariadb&logoColor=white" alt="MariaDB"> serveris
+      (<a href="#andmebaas-serveris">Andmebaas serveris</a>)<br>
       <img src="https://img.shields.io/badge/EF_Core_10-512BD4?logo=dotnet&logoColor=white" alt="EF Core 10"> migratsioonidega
     </td>
   </tr>
@@ -217,6 +219,50 @@ Serveris annab sama seaded keskkonnamuutujatena, nt `Email__Enabled=true Email__
 Email__Password=...`. Gmaili puhul on vaja **rakenduse parooli** (Google'i konto → Turvalisus →
 App passwords, kaheastmeline kinnitus peab olema sees): `smtp.gmail.com`, port `587`, `User` ja
 `From` on Gmaili aadress.
+
+### Andmebaas serveris
+
+Vaikimisi kasutab API SQLite'i (fail `sitsmart.db`), arenduseks pole midagi vaja seada. Serveris
+saab sama rakendust käitada MariaDB-ga (10.11 või uuem). Andmebaasi valib seade
+`Database:Provider`: `Sqlite` (vaikimisi) või `MySql`.
+
+1. **Loo andmebaas ja kasutaja** MariaDB-s:
+
+   ```sql
+   CREATE DATABASE sitsmart CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'sitsmart'@'localhost' IDENTIFIED BY '<parool>';
+   GRANT ALL PRIVILEGES ON sitsmart.* TO 'sitsmart'@'localhost';
+   ```
+
+2. **Vali MariaDB ja anna ühendus.** `ConnectionStrings:MySql` on `appsettings.json`-is tühi:
+   parool ei käi seadete faili. Kaustas `Piletimyyk.Api`:
+
+   ```bash
+   dotnet user-secrets set "Database:Provider" "MySql"
+   dotnet user-secrets set "ConnectionStrings:MySql" "Server=localhost;Database=sitsmart;User=sitsmart;Password=<parool>"
+   ```
+
+   Serveris keskkonnamuutujatena: `Database__Provider=MySql` ja
+   `ConnectionStrings__MySql="Server=...;Database=sitsmart;User=...;Password=..."`.
+
+3. **Käivita API.** Nagu SQLite'iga, loob see käivitamisel tabelid (migratsioonid) ja tühja
+   andmebaasi korral lisab näidisandmed.
+
+> [!WARNING]
+> Näidisandmete hulgas on [testkasutajad](#testkasutajad), kelle paroolid on siinsamas README-s.
+> Avalikus serveris muuda nende paroolid kohe ära või kustuta kontod.
+
+MariaDB migratsioonid on eraldi kaustas `Piletimyyk.Api/Data/Migrations/MySql` (SQLite'i omad
+on `Piletimyyk.Api/Migrations`), sest kaks andmebaasi vajavad erinevat SQL-i. Mudeli muutmisel
+lisa migratsioon mõlemale:
+
+```bash
+dotnet ef migrations add <Nimi> --context AppDbContext
+dotnet ef migrations add <Nimi> --context MySqlAppDbContext --output-dir Data/Migrations/MySql
+```
+
+MariaDB migratsiooni loomiseks pole andmebaasi vaja: serveri versioon (10.11) on koodis kirjas.
+Ajad salvestatakse mõlemas andmebaasis UTC-s.
 
 ## <img src="https://api.iconify.design/lucide/users.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Testkasutajad
 
@@ -408,7 +454,9 @@ flowchart LR
   <tr>
     <th align="left">Database</th>
     <td>
-      <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite">
+      <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite"> by default,
+      <img src="https://img.shields.io/badge/MariaDB-003545?logo=mariadb&logoColor=white" alt="MariaDB"> on the server
+      (<a href="#database-on-the-server">Database on the server</a>)<br>
       <img src="https://img.shields.io/badge/EF_Core_10-512BD4?logo=dotnet&logoColor=white" alt="EF Core 10"> with migrations
     </td>
   </tr>
@@ -518,6 +566,50 @@ On the server, give the same settings as environment variables, e.g. `Email__Ena
 Email__Host=... Email__Password=...`. Gmail needs an **app password** (Google account → Security →
 App passwords, with 2-step verification on): `smtp.gmail.com`, port `587`, and your Gmail address
 as both `User` and `From`.
+
+### Database on the server
+
+By default the API uses SQLite (the file `sitsmart.db`), so development needs no setup. On a server
+the same app can run on MariaDB (10.11 or newer). The setting `Database:Provider` picks the
+database: `Sqlite` (the default) or `MySql`.
+
+1. **Create the database and a user** in MariaDB:
+
+   ```sql
+   CREATE DATABASE sitsmart CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'sitsmart'@'localhost' IDENTIFIED BY '<password>';
+   GRANT ALL PRIVILEGES ON sitsmart.* TO 'sitsmart'@'localhost';
+   ```
+
+2. **Pick MariaDB and give the connection.** `ConnectionStrings:MySql` is empty in
+   `appsettings.json`: the password doesn't go in a settings file. In the `Piletimyyk.Api` folder:
+
+   ```bash
+   dotnet user-secrets set "Database:Provider" "MySql"
+   dotnet user-secrets set "ConnectionStrings:MySql" "Server=localhost;Database=sitsmart;User=sitsmart;Password=<password>"
+   ```
+
+   On the server, as environment variables: `Database__Provider=MySql` and
+   `ConnectionStrings__MySql="Server=...;Database=sitsmart;User=...;Password=..."`.
+
+3. **Start the API.** As with SQLite, it creates the tables (migrations) on start and adds the demo
+   data to an empty database.
+
+> [!WARNING]
+> The demo data includes the [test users](#test-users), whose passwords are right here in this
+> README. On a public server, change their passwords straight away or delete the accounts.
+
+The MariaDB migrations are in their own folder, `Piletimyyk.Api/Data/Migrations/MySql` (the
+SQLite ones are in `Piletimyyk.Api/Migrations`), because the two databases need different SQL.
+When the model changes, add a migration for both:
+
+```bash
+dotnet ef migrations add <Name> --context AppDbContext
+dotnet ef migrations add <Name> --context MySqlAppDbContext --output-dir Data/Migrations/MySql
+```
+
+Creating a MariaDB migration needs no database: the server version (10.11) is set in the code.
+Times are stored in UTC in both databases.
 
 ## <img src="https://api.iconify.design/lucide/users.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Test users
 

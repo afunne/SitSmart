@@ -192,7 +192,7 @@ public class ReservationService : IReservationService
             .Select(r => new ReservationDto(r.Id, r.EventId, r.SeatId, r.Seat.Row, r.Seat.Number, r.ExpiresAt))
             .ToListAsync();
 
-        // SQLite doesn't store DateTimeKind; times are saved as UTC, so mark them as such.
+        // The database (SQLite, MariaDB) doesn't store DateTimeKind; times are saved as UTC, so mark them as such.
         return reservations
             .Select(r => r with { ExpiresAt = DateTime.SpecifyKind(r.ExpiresAt, DateTimeKind.Utc) })
             .ToList();

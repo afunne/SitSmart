@@ -20,8 +20,33 @@ builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+/* Database:Provider picks the database: "Sqlite" (the default, ConnectionStrings:Default) or
+   "MySql" for MariaDB (ConnectionStrings:MySql). Either way the services get an AppDbContext; on
+   MariaDB it is a MySqlAppDbContext, which has its own migrations. */
+var databaseProvider = builder.Configuration["Database:Provider"] ?? "Sqlite";
+if (string.Equals(databaseProvider, "MySql", StringComparison.OrdinalIgnoreCase))
+{
+    var mySqlConnection = builder.Configuration.GetConnectionString("MySql");
+    if (string.IsNullOrWhiteSpace(mySqlConnection))
+    {
+        throw new InvalidOperationException(
+            "Database:Provider is \"MySql\" but ConnectionStrings:MySql is empty. Set it with: " +
+            "dotnet user-secrets set \"ConnectionStrings:MySql\" \"Server=...;Database=...;User=...;Password=...\"");
+    }
+
+    builder.Services.AddDbContext<AppDbContext, MySqlAppDbContext>(options =>
+        MySqlAppDbContext.Configure(options, mySqlConnection));
+}
+else if (string.Equals(databaseProvider, "Sqlite", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddDbContext<AppDbContext>(options =>
+        options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+}
+else
+{
+    throw new InvalidOperationException(
+        $"Database:Provider \"{databaseProvider}\" is not supported. Use \"Sqlite\" or \"MySql\".");
+}
 
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
 builder.Services.Configure<JwtOptions>(jwtSection);

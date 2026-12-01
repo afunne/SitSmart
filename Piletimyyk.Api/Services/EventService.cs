@@ -165,8 +165,8 @@ public class EventService : IEventService
             e.Name,
             e.Description ?? string.Empty,
             e.ImageUrl,
-            // SQLite doesn't store DateTimeKind; times are saved as UTC, so mark them as such
-            // to get a "Z" suffix in the JSON response.
+            // The database (SQLite, MariaDB) doesn't store DateTimeKind; times are saved as UTC,
+            // so mark them as such to get a "Z" suffix in the JSON response.
             DateTime.SpecifyKind(e.StartTime, DateTimeKind.Utc),
             e.HallId,
             e.Hall.Name,

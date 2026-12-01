@@ -135,7 +135,7 @@ public class CheckInService : ICheckInService
 
     private static ServiceResult<CheckInResultDto> AlreadyUsed(DateTime usedAtFromDb)
     {
-        // SQLite doesn't store DateTimeKind; the time was saved as UTC.
+        // The database (SQLite, MariaDB) doesn't store DateTimeKind; the time was saved as UTC.
         var usedAt = DateTime.SpecifyKind(usedAtFromDb, DateTimeKind.Utc);
         // "usedAt" is also sent as its own field, for the client to show in local time.
         return ServiceResult<CheckInResultDto>.Conflict(
