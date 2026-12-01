@@ -626,7 +626,118 @@ GET {{host}}/api/events/{{unknownId}}/stats
 Authorization: Bearer {{loginAdmin.response.body.$.token}}
 
 
-### ===== 12. Admin: delete =====
+### ===== 12. Admin: cancel an event (refund + e-mail) =====
+# A separate event, so cancelling it doesn't change the sections above. With smtp4dev running
+# (README "E-post"), the buyer's "Üritus on tühistatud" e-mail shows up at http://localhost:5000.
+
+### Create an event to cancel, 45 days from now
+# Expected: 201
+# @name cancelEvent
+POST {{host}}/api/events
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Tühistatav kontsert",
+  "description": "Loodud failist Piletimyyk.Api.http, tühistatakse kohe.",
+  "imageUrl": null,
+  "startsAt": "{{$datetime iso8601 45 d}}",
+  "hallId": {{createHall.response.body.$.id}},
+  "price": 7.00
+}
+
+### Buyer holds a seat at it
+# Expected: 201
+# @name reserveCancel
+POST {{host}}/api/events/{{cancelEvent.response.body.$.id}}/reservations
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+Content-Type: application/json
+
+{ "seatId": {{seatMap.response.body.$.seats[0].seatId}} }
+
+### Buyer buys it
+# Expected: 200
+# @name purchaseCancel
+POST {{host}}/api/reservations/{{reserveCancel.response.body.$.id}}/purchase
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+
+### Second buyer holds another seat (the cancel deletes it and sends SeatReleased)
+# Expected: 201
+POST {{host}}/api/events/{{cancelEvent.response.body.$.id}}/reservations
+Authorization: Bearer {{loginBuyer2.response.body.$.token}}
+Content-Type: application/json
+
+{ "seatId": {{seatMap.response.body.$.seats[1].seatId}} }
+
+### Cancel as a buyer
+# Expected: 403 (admin only)
+POST {{host}}/api/events/{{cancelEvent.response.body.$.id}}/cancel
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+
+### Cancel it
+# Expected: 200 ({ "refundedTickets": 1, "refundedTotal": 7.00 }); one e-mail to buyer@
+POST {{host}}/api/events/{{cancelEvent.response.body.$.id}}/cancel
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+### Cancel it again
+# Expected: 409 ("Üritus on juba tühistatud.")
+POST {{host}}/api/events/{{cancelEvent.response.body.$.id}}/cancel
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+### Cancel an unknown event
+# Expected: 404
+POST {{host}}/api/events/{{unknownId}}/cancel
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+### The event now says it's cancelled
+# Expected: 200 ("status": "Cancelled")
+GET {{host}}/api/events/{{cancelEvent.response.body.$.id}}
+
+### The buyer's ticket is refunded
+# Expected: 200 (that ticket: "status": "Cancelled", "refundedAt" set)
+GET {{host}}/api/tickets/my
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+
+### Hold a seat at the cancelled event
+# Expected: 409 ("Üritus on tühistatud.")
+POST {{host}}/api/events/{{cancelEvent.response.body.$.id}}/reservations
+Authorization: Bearer {{loginBuyer2.response.body.$.token}}
+Content-Type: application/json
+
+{ "seatId": {{seatMap.response.body.$.seats[2].seatId}} }
+
+### Check in a ticket of the cancelled event
+# Expected: 409 (reason "Cancelled", "Üritus on tühistatud.")
+POST {{host}}/api/tickets/{{purchaseCancel.response.body.$.code}}/check-in
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### E-mail a ticket of the cancelled event again
+# Expected: 409 ("Üritus on tühistatud.")
+POST {{host}}/api/tickets/{{purchaseCancel.response.body.$.code}}/email
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+
+### Change the cancelled event
+# Expected: 409 ("Tühistatud üritust ei saa muuta.")
+PUT {{host}}/api/events/{{cancelEvent.response.body.$.id}}
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Tühistatav kontsert",
+  "description": "Muudetud.",
+  "imageUrl": null,
+  "startsAt": "{{$datetime iso8601 45 d}}",
+  "hallId": {{createHall.response.body.$.id}},
+  "price": 7.00
+}
+
+### Its stats: refunded, no revenue
+# Expected: 200 ("status": "Cancelled", "refunded": 1, "refundedTotal": 7.00, "revenue": 0)
+GET {{host}}/api/events/{{cancelEvent.response.body.$.id}}/stats
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+
+### ===== 13. Admin: delete =====
 
 ### Delete the event that has a sold ticket
 # Expected: 409 (tickets sold)

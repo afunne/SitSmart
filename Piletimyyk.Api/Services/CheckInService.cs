@@ -2,13 +2,15 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Piletimyyk.Api.Data;
 using Piletimyyk.Api.Dtos;
+using Piletimyyk.Api.Models;
 
 namespace Piletimyyk.Api.Services;
 
 public interface ICheckInService
 {
-    /* Marks the ticket as used. NotFound: no such ticket. Conflict: it was already used
-       (the message includes when, and ErrorData["usedAt"] has the UTC time).
+    /* Marks the ticket as used. NotFound: no such ticket. Conflict: the event was cancelled
+       (ErrorData["reason"] = "Cancelled"), or the ticket was already used (the message includes
+       when, and ErrorData["usedAt"] has the UTC time).
        Unprocessable: now is outside the entry window (doors open CheckIn:OpensMinutesBefore
        before the start, check-in closes CheckIn:ClosesHoursAfter after it); ErrorData["reason"]
        is "TooEarly" (with "validFrom", UTC) or "Expired". The ticket stays unused in both cases. */
@@ -39,6 +41,7 @@ public class CheckInService : ICheckInService
                 t.Code,
                 EventName = t.Event.Name,
                 t.Event.StartTime,
+                EventStatus = t.Event.Status,
                 t.Seat.Row,
                 t.Seat.Number,
                 t.UsedAt
@@ -48,6 +51,15 @@ public class CheckInService : ICheckInService
         if (ticket is null)
         {
             return ServiceResult<CheckInResultDto>.NotFound("Piletit ei leitud.");
+        }
+
+        // First, because it's the reason that matters at the door: the event isn't taking place
+        // and the ticket was refunded, whatever its time or state.
+        if (ticket.EventStatus == EventStatus.Cancelled)
+        {
+            return ServiceResult<CheckInResultDto>.Conflict(
+                "Üritus on tühistatud.",
+                new Dictionary<string, object?> { ["reason"] = "Cancelled" });
         }
 
         if (ticket.UsedAt.HasValue)

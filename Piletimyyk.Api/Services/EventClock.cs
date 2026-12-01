@@ -38,10 +38,16 @@ public class EventClock
         return (start.AddMinutes(-_options.OpensMinutesBefore), start.AddHours(_options.ClosesHoursAfter));
     }
 
-    /* Used: it was scanned. Expired: the entry window has closed without a scan. Active: the
+    /* Cancelled: the event was cancelled (comes first: the ticket is refunded, whatever else).
+       Used: it was scanned. Expired: the entry window has closed without a scan. Active: the
        event is today (venue time) or its window is already open. Upcoming: a later day. */
-    public TicketStatus GetTicketStatus(DateTime eventStartUtc, DateTime? usedAt, DateTime utcNow)
+    public TicketStatus GetTicketStatus(DateTime eventStartUtc, DateTime? usedAt, DateTime utcNow, bool eventCancelled = false)
     {
+        if (eventCancelled)
+        {
+            return TicketStatus.Cancelled;
+        }
+
         if (usedAt.HasValue)
         {
             return TicketStatus.Used;

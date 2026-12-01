@@ -82,6 +82,12 @@ public class EventService : IEventService
             return ServiceResult<EventDto>.NotFound(EventNotFound(id));
         }
 
+        // Its buyers have been told it's off and refunded; changing it now would only confuse.
+        if (ev.Status == EventStatus.Cancelled)
+        {
+            return ServiceResult<EventDto>.Conflict("Tühistatud üritust ei saa muuta.");
+        }
+
         // Only require a future start when the time is being changed, so an event that has
         // already started (or passed) can still get e.g. a corrected description.
         var startsAt = ToUtc(request.StartsAt);
@@ -166,7 +172,8 @@ public class EventService : IEventService
             e.Hall.Name,
             e.Hall.Type,
             e.Price,
-            e.Hall.Seats.Count()));
+            e.Hall.Seats.Count(),
+            e.Status));
     }
 
     private async Task<EventInput> ValidateAsync(

@@ -49,6 +49,7 @@ public class StatsService : IStatsService
             {
                 e.Id,
                 e.Name,
+                e.Status,
                 TotalSeats = e.Hall.Seats.Count,
                 Sold = _db.Tickets.Count(t => t.EventId == e.Id),
                 CheckedIn = _db.Tickets.Count(t => t.EventId == e.Id && t.UsedAt != null),
@@ -59,26 +60,37 @@ public class StatsService : IStatsService
             .ToListAsync();
 
         // SQLite can't SUM decimals (EF stores them as text), so the prices are added up here.
+        // Refunded tickets (cancelled events) are money returned, not revenue.
         var prices = await _db.Tickets.AsNoTracking()
             .Where(t => events.Select(e => e.Id).Contains(t.EventId))
-            .Select(t => new { t.EventId, t.Price })
+            .Select(t => new { t.EventId, t.Price, Refunded = t.RefundedAt != null })
             .ToListAsync();
 
-        var revenueByEvent = prices
+        var moneyByEvent = prices
             .GroupBy(t => t.EventId)
-            .ToDictionary(g => g.Key, g => g.Sum(t => t.Price));
+            .ToDictionary(g => g.Key, g => (
+                Revenue: g.Where(t => !t.Refunded).Sum(t => t.Price),
+                Refunded: g.Count(t => t.Refunded),
+                RefundedTotal: g.Where(t => t.Refunded).Sum(t => t.Price)));
 
         return counts
-            .Select(c => new EventStatsDto(
-                c.Id,
-                c.Name,
-                c.TotalSeats,
-                c.Sold,
-                c.Reserved,
-                Math.Max(0, c.TotalSeats - c.Sold - c.Reserved),
-                c.CheckedIn,
-                FillPercent(c.Sold, c.TotalSeats),
-                revenueByEvent.GetValueOrDefault(c.Id)))
+            .Select(c =>
+            {
+                var money = moneyByEvent.GetValueOrDefault(c.Id);
+                return new EventStatsDto(
+                    c.Id,
+                    c.Name,
+                    c.Status,
+                    c.TotalSeats,
+                    c.Sold,
+                    c.Reserved,
+                    Math.Max(0, c.TotalSeats - c.Sold - c.Reserved),
+                    c.CheckedIn,
+                    FillPercent(c.Sold, c.TotalSeats),
+                    money.Revenue,
+                    money.Refunded,
+                    money.RefundedTotal);
+            })
             .ToList();
     }
 

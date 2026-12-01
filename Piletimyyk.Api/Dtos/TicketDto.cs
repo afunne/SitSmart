@@ -1,7 +1,8 @@
 namespace Piletimyyk.Api.Dtos;
 
-/* StartsAt, PurchasedAt and UsedAt are in UTC. UsedAt is null until the ticket is scanned.
-   Status says whether the ticket can be used today (see EventClock.GetTicketStatus). */
+/* StartsAt, PurchasedAt, UsedAt and RefundedAt are in UTC. UsedAt is null until the ticket is
+   scanned; RefundedAt is set when the event was cancelled. Status says whether the ticket can be
+   used today (see EventClock.GetTicketStatus). */
 public record TicketDto(
     int Id,
     string Code,
@@ -13,6 +14,7 @@ public record TicketDto(
     decimal Price,
     DateTime PurchasedAt,
     DateTime? UsedAt,
+    DateTime? RefundedAt,
     TicketStatus Status);
 
 // Sent as the name ("Active"), like the other enums.
@@ -28,5 +30,8 @@ public enum TicketStatus
     Used,
 
     // The entry window has closed (CheckIn:ClosesHoursAfter) and the ticket was never scanned.
-    Expired
+    Expired,
+
+    // The event was cancelled and the ticket refunded; it's no longer valid.
+    Cancelled
 }

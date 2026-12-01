@@ -72,6 +72,13 @@ public class AppDbContext : DbContext
             ev.Property(e => e.Price)
                 .IsRequired()
                 .HasColumnType("decimal(10,2)");
+
+            // Stored as the name, like Hall.Type; existing events become Active in the migration.
+            ev.Property(e => e.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(EventStatus.Active)
+                .IsRequired();
         });
 
         modelBuilder.Entity<User>(user =>

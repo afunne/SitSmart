@@ -256,6 +256,7 @@ App passwords, kaheastmeline kinnitus peab olema sees): `smtp.gmail.com`, port `
 | `POST`   | `/api/events`                        | Admin            | Uus üritus                                              |
 | `PUT`    | `/api/events/{id}`                   | Admin            | Ürituse muutmine                                        |
 | `DELETE` | `/api/events/{id}`                   | Admin            | Ürituse kustutamine (409, kui pileteid on müüdud)       |
+| `POST`   | `/api/events/{id}/cancel`            | Admin            | Ürituse tühistamine: piletid tagastatakse, ostjad saavad e-kirja (409, kui juba tühistatud või alanud) |
 | `POST`   | `/api/events/{eventId}/reservations` | Buyer            | Koha broneerimine (409, kui koht on võetud)             |
 | `GET`    | `/api/reservations/my`               | Buyer            | Enda kehtivad broneeringud                              |
 | `DELETE` | `/api/reservations/{id}`             | Buyer            | Enda broneeringu tühistamine                            |
@@ -552,6 +553,7 @@ as both `User` and `From`.
 | `POST`   | `/api/events`                        | Admin          | New event                                                   |
 | `PUT`    | `/api/events/{id}`                   | Admin          | Change an event                                             |
 | `DELETE` | `/api/events/{id}`                   | Admin          | Delete an event (409 if tickets are sold)                   |
+| `POST`   | `/api/events/{id}/cancel`            | Admin          | Cancel an event: tickets are refunded, buyers get an e-mail (409 if already cancelled or started) |
 | `POST`   | `/api/events/{eventId}/reservations` | Buyer          | Hold a seat (409 if the seat is taken)                      |
 | `GET`    | `/api/reservations/my`               | Buyer          | Your active holds                                           |
 | `DELETE` | `/api/reservations/{id}`             | Buyer          | Cancel one of your holds                                    |

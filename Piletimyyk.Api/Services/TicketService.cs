@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Piletimyyk.Api.Data;
 using Piletimyyk.Api.Dtos;
+using Piletimyyk.Api.Models;
 
 namespace Piletimyyk.Api.Services;
 
@@ -58,7 +59,8 @@ public class TicketService : ITicketService
             .Select(t => new
             {
                 t.Id, t.Code, EventName = t.Event.Name, t.Event.StartTime, HallName = t.Event.Hall.Name,
-                t.Seat.Row, t.Seat.Number, t.Price, t.PurchasedAt, t.UsedAt
+                t.Seat.Row, t.Seat.Number, t.Price, t.PurchasedAt, t.UsedAt, t.RefundedAt,
+                EventStatus = t.Event.Status
             })
             .ToListAsync();
 
@@ -70,10 +72,11 @@ public class TicketService : ITicketService
         {
             var startsAt = DateTime.SpecifyKind(t.StartTime, DateTimeKind.Utc);
             DateTime? usedAt = t.UsedAt.HasValue ? DateTime.SpecifyKind(t.UsedAt.Value, DateTimeKind.Utc) : null;
+            DateTime? refundedAt = t.RefundedAt.HasValue ? DateTime.SpecifyKind(t.RefundedAt.Value, DateTimeKind.Utc) : null;
             return new TicketDto(
                 t.Id, t.Code, t.EventName, startsAt, t.HallName, t.Row, t.Number, t.Price,
-                DateTime.SpecifyKind(t.PurchasedAt, DateTimeKind.Utc), usedAt,
-                _clock.GetTicketStatus(startsAt, usedAt, now));
+                DateTime.SpecifyKind(t.PurchasedAt, DateTimeKind.Utc), usedAt, refundedAt,
+                _clock.GetTicketStatus(startsAt, usedAt, now, t.EventStatus == EventStatus.Cancelled));
         }).ToList();
 
         // Sorted in memory: one user has few tickets, and the two halves sort in

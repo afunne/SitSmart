@@ -1,10 +1,11 @@
 using System.Globalization;
-using System.Net;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Piletimyyk.Api.Data;
 using Piletimyyk.Api.Dtos;
+using Piletimyyk.Api.Models;
+using static Piletimyyk.Api.Services.Email.EmailLayout;
 
 namespace Piletimyyk.Api.Services.Email;
 
@@ -17,30 +18,19 @@ public interface ITicketEmailService
 
     /* The "Saada e-postile" button: sends one ticket again, right away (not queued), so the buyer
        learns if it failed. NotFound: no such ticket. Forbidden: someone else's ticket.
+       Conflict: the event was cancelled (the ticket is refunded and no longer valid).
        TooManyRequests: it was sent less than a minute ago (ErrorData["retryAfterSeconds"]).
-       Unavailable: the SMTP server failed (logged); the minute is then given back. */
+       Unavailable: e-mail is off, or the SMTP server failed (logged; the minute is then given back). */
     Task<ServiceResult<TicketEmailSentDto>> ResendAsync(string code, int userId, CancellationToken cancellationToken = default);
 }
 
-/* The ticket e-mail: Ink Purple header with the logo, one Light Ruby framed block per ticket with
-   the event, time (venue time), seat, price, arrival advice and the same QR code as in the app.
+/* The ticket e-mail (EmailLayout's frame): one Light Ruby framed block per ticket with the event,
+   time (venue time), seat, price, arrival advice and the same QR code as in the app.
    No login links or tokens: the QR code and the ticket code are all the buyer needs at the door. */
 public class TicketEmailService : ITicketEmailService
 {
-    private const string Ink = "#1C0F26";
-    private const string Royal = "#4B2465";
-    private const string Ruby = "#E0457B";
-    private const string Mist = "#F7F2FA";
-
     // Same as ARRIVE_MINUTES_BEFORE in the client (utils/entry.ts).
     private const int ArriveMinutesBefore = 15;
-
-    // Spelled out so the e-mail doesn't depend on the server having Estonian culture data.
-    private static readonly string[] Weekdays =
-        ["pühapäev", "esmaspäev", "teisipäev", "kolmapäev", "neljapäev", "reede", "laupäev"];
-
-    private static readonly string[] Months =
-        ["jaanuar", "veebruar", "märts", "aprill", "mai", "juuni", "juuli", "august", "september", "oktoober", "november", "detsember"];
 
     private readonly AppDbContext _db;
     private readonly IEmailSender _sender;
@@ -61,7 +51,6 @@ public class TicketEmailService : ITicketEmailService
         TicketEmailThrottle throttle,
         ILogger<TicketEmailService> logger)
     {
-        _logger = logger;
         _db = db;
         _sender = sender;
         _qrCodeService = qrCodeService;
@@ -69,6 +58,7 @@ public class TicketEmailService : ITicketEmailService
         _emailOptions = emailOptions.Value;
         _checkInOptions = checkInOptions.Value;
         _throttle = throttle;
+        _logger = logger;
     }
 
     public async Task<string?> SendTicketsAsync(int userId, IReadOnlyCollection<int> ticketIds, CancellationToken cancellationToken = default)
@@ -105,7 +95,7 @@ public class TicketEmailService : ITicketEmailService
 
         var ticket = await _db.Tickets.AsNoTracking()
             .Where(t => t.Code == normalized)
-            .Select(t => new { t.Id, t.UserId })
+            .Select(t => new { t.Id, t.UserId, EventStatus = t.Event.Status })
             .SingleOrDefaultAsync(cancellationToken);
 
         if (ticket is null)
@@ -116,6 +106,12 @@ public class TicketEmailService : ITicketEmailService
         if (ticket.UserId != userId)
         {
             return ServiceResult<TicketEmailSentDto>.Forbidden("Saad saata ainult enda pileteid.");
+        }
+
+        // A refunded ticket for a cancelled event is not valid at the door; don't send it out again.
+        if (ticket.EventStatus == EventStatus.Cancelled)
+        {
+            return ServiceResult<TicketEmailSentDto>.Conflict("Üritus on tühistatud.");
         }
 
         // With e-mail off nothing would go out; don't tell the buyer it was sent.
@@ -153,53 +149,21 @@ public class TicketEmailService : ITicketEmailService
 
     // ---- HTML ----
 
-    /* Tables and inline styles, because e-mail clients ignore most CSS. Every value from the
-       database is HTML-encoded. */
     private string BuildHtml(List<TicketInfo> tickets)
     {
-        var html = new StringBuilder();
-        html.Append($"""
-            <!DOCTYPE html>
-            <html lang="et">
-            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SitSmart</title></head>
-            <body style="margin:0;padding:0;background:{Ink};font-family:Arial,Helvetica,sans-serif;color:{Ink};">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{Ink};">
-            <tr><td align="center" style="padding:24px 12px;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
-            <tr><td style="padding:0 0 20px;">{LogoHtml()}</td></tr>
-            <tr><td style="background:{Mist};border-radius:16px;padding:28px 24px;">
-            <h1 style="margin:0 0 8px;font-size:24px;line-height:1.3;color:{Ink};">{Encode(tickets.Count == 1 ? "Sinu pilet" : "Sinu piletid")}</h1>
-            <p style="margin:0 0 24px;font-size:16px;line-height:1.5;color:{Royal};">Täname ostu eest! Näita QR-koodi uksel telefonist või väljaprindilt.</p>
-            """);
-
+        var body = new StringBuilder();
         foreach (var ticket in tickets)
         {
-            html.Append(TicketHtml(ticket));
+            body.Append(TicketHtml(ticket));
         }
+        body.Append(SmallText(
+            $"Uksed avatakse {_checkInOptions.OpensMinutesBefore} minutit enne algust. Pilet kehtib ainult ürituse päeval ja iga koodi saab kasutada üks kord."));
 
-        html.Append($"""
-            <p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:{Royal};">Uksed avatakse {_checkInOptions.OpensMinutesBefore} minutit enne algust. Pilet kehtib ainult ürituse päeval ja iga koodi saab kasutada üks kord.</p>
-            </td></tr>
-            <tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.5;color:#B3A1CC;text-align:center;">SitSmart · piletid istekoha valikuga. See kiri saadeti automaatselt, ära sellele vasta.</td></tr>
-            </table>
-            </td></tr>
-            </table>
-            </body>
-            </html>
-            """);
-        return html.ToString();
-    }
-
-    // The logo has dark letters, so it sits on a light plate, like in the site's header.
-    private string LogoHtml()
-    {
-        var siteUrl = _emailOptions.SiteUrl.TrimEnd('/');
-        if (siteUrl.Length == 0)
-        {
-            return $"""<span style="font-size:28px;font-weight:bold;color:{Ruby};">SitSmart</span>""";
-        }
-
-        return $"""<a href="{Encode(siteUrl)}/" style="display:inline-block;background:{Mist};border-radius:12px;padding:0 4px;"><img src="{Encode(siteUrl)}/img/Sitsmart_logo.png" alt="SitSmart" width="240" style="display:block;width:240px;height:auto;border:0;"></a>""";
+        return Page(
+            _emailOptions.SiteUrl,
+            tickets.Count == 1 ? "Sinu pilet" : "Sinu piletid",
+            "Täname ostu eest! Näita QR-koodi uksel telefonist või väljaprindilt.",
+            body.ToString());
     }
 
     private string TicketHtml(TicketInfo t)
@@ -208,18 +172,18 @@ public class TicketEmailService : ITicketEmailService
         var arriveAt = start.AddMinutes(-ArriveMinutesBefore);
 
         return $"""
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:#FFFFFF;border:2px solid {Ruby};border-radius:14px;">
+            {FramedBlockStart}
             <tr>
             <td style="padding:20px;vertical-align:top;">
             <h2 style="margin:0 0 6px;font-size:20px;line-height:1.3;color:{Ink};">{Encode(t.EventName)}</h2>
-            <p style="margin:0 0 14px;font-size:15px;line-height:1.5;color:{Royal};">{Encode(FormatLongDate(start))} · kell {Time(start)}</p>
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.5;color:{Royal};">{Encode(LongDate(start))} · kell {Time(start)}</p>
             <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.4;color:{Ink};">
             {DetailRow("Saal", t.HallName)}
             {DetailRow("Rida", RowLabel(t.Row))}
             {DetailRow("Koht", t.Number.ToString(CultureInfo.InvariantCulture))}
-            {DetailRow("Hind", FormatPrice(t.Price))}
+            {DetailRow("Hind", Price(t.Price))}
             </table>
-            <p style="margin:14px 0 0;padding:8px 12px;border-left:4px solid {Ruby};background:{Mist};font-size:14px;line-height:1.5;color:{Ink};">Soovitame saabuda {ArriveMinutesBefore} minutit enne algust (kell {Time(arriveAt)}).</p>
+            {Note($"Soovitame saabuda {ArriveMinutesBefore} minutit enne algust (kell {Time(arriveAt)}).")}
             </td>
             </tr>
             <tr>
@@ -231,9 +195,6 @@ public class TicketEmailService : ITicketEmailService
             </table>
             """;
     }
-
-    private static string DetailRow(string label, string value) =>
-        $"""<tr><td style="padding:2px 16px 2px 0;color:{Royal};">{label}</td><td style="padding:2px 0;font-weight:bold;">{Encode(value)}</td></tr>""";
 
     // ---- Plain text ----
 
@@ -249,10 +210,10 @@ public class TicketEmailService : ITicketEmailService
             var start = _clock.ToLocal(t.StartTime);
             var arriveAt = start.AddMinutes(-ArriveMinutesBefore);
             text.AppendLine(t.EventName);
-            text.AppendLine($"{FormatLongDate(start)} · kell {Time(start)}");
+            text.AppendLine($"{LongDate(start)} · kell {Time(start)}");
             text.AppendLine($"Saal: {t.HallName}");
             text.AppendLine($"Rida {RowLabel(t.Row)}, koht {t.Number}");
-            text.AppendLine($"Hind: {FormatPrice(t.Price)}");
+            text.AppendLine($"Hind: {Price(t.Price)}");
             text.AppendLine($"Piletikood: {t.Code}");
             text.AppendLine($"Soovitame saabuda {ArriveMinutesBefore} minutit enne algust (kell {Time(arriveAt)}).");
             text.AppendLine();
@@ -263,33 +224,4 @@ public class TicketEmailService : ITicketEmailService
         text.AppendLine("SitSmart");
         return text.ToString();
     }
-
-    // ---- Formatting (same output as the client's utils/format.ts) ----
-
-    // "Reede, 4. detsember 2026"
-    private static string FormatLongDate(DateTime local)
-    {
-        var weekday = Weekdays[(int)local.DayOfWeek];
-        return $"{char.ToUpperInvariant(weekday[0])}{weekday[1..]}, {local.Day}. {Months[local.Month - 1]} {local.Year}";
-    }
-
-    // "19:00", whatever the server's culture uses as a time separator.
-    private static string Time(DateTime local) => local.ToString("HH':'mm", CultureInfo.InvariantCulture);
-
-    // "12,00 €"
-    private static string FormatPrice(decimal price) =>
-        price.ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',') + " €";
-
-    // 1 → A, 26 → Z, 27 → AA, like rowLabel() in the client.
-    private static string RowLabel(int row)
-    {
-        var label = string.Empty;
-        for (var n = row; n > 0; n = (n - 1) / 26)
-        {
-            label = (char)('A' + (n - 1) % 26) + label;
-        }
-        return label;
-    }
-
-    private static string Encode(string value) => WebUtility.HtmlEncode(value);
 }

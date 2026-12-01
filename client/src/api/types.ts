@@ -83,6 +83,16 @@ export interface EventDto {
   hallType: HallType
   price: number
   totalSeats: number
+  status: EventStatus
+}
+
+/** Cancelled: an admin cancelled it; its tickets are refunded and nothing can be bought. */
+export type EventStatus = 'Active' | 'Cancelled'
+
+/** 200 from POST /api/events/{id}/cancel. */
+export interface CancelEventResultDto {
+  refundedTickets: number
+  refundedTotal: number
 }
 
 /** startsAt must be in UTC (e.g. new Date(local).toISOString()) and in the future. */
@@ -138,9 +148,10 @@ export interface ReservationDto {
 
 /**
  * Ticket state from the API (Europe/Tallinn days): Active = event today and not scanned,
- * Upcoming = a later day, Used = scanned, Expired = the entry window closed without a scan.
+ * Upcoming = a later day, Used = scanned, Expired = the entry window closed without a scan,
+ * Cancelled = the event was cancelled and the ticket refunded.
  */
-export type TicketStatus = 'Active' | 'Upcoming' | 'Used' | 'Expired'
+export type TicketStatus = 'Active' | 'Upcoming' | 'Used' | 'Expired' | 'Cancelled'
 
 /** Returned by POST /api/reservations/{id}/purchase and GET /api/tickets/my. usedAt: null until scanned. */
 export interface TicketDto {
@@ -154,6 +165,8 @@ export interface TicketDto {
   price: number
   purchasedAt: IsoDateTime
   usedAt: IsoDateTime | null
+  /** Set when the event was cancelled and the ticket refunded. */
+  refundedAt: IsoDateTime | null
   status: TicketStatus
 }
 
@@ -196,6 +209,7 @@ export interface CheckInRejection {
 export interface EventStatsDto {
   eventId: number
   name: string
+  status: EventStatus
   totalSeats: number
   sold: number
   reserved: number
@@ -203,5 +217,9 @@ export interface EventStatsDto {
   checkedIn: number
   /** sold / totalSeats × 100, one decimal: 33.3 */
   fillPercent: number
+  /** Prices of the tickets that were not refunded. */
   revenue: number
+  /** Refunded tickets (all of a cancelled event's tickets) and their prices added up. */
+  refunded: number
+  refundedTotal: number
 }

@@ -61,6 +61,8 @@ function statusInfo(ticket: TicketDto): { badge: string; className: string } {
       }
     case 'Expired':
       return { badge: 'Aegunud', className: 'ticket--inactive' }
+    case 'Cancelled':
+      return { badge: 'Tühistatud · raha tagastatud', className: 'ticket--inactive' }
   }
 }
 

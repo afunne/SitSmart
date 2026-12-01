@@ -11,7 +11,8 @@ public interface IReservationService
 {
     /* Holds a seat for the user for Reservations:HoldMinutes.
        NotFound: event or seat doesn't exist. Validation: event has started, or the seat is
-       in another hall. Conflict: seat is sold or held, or the user is at the reservation limit. */
+       in another hall. Conflict: the event is cancelled, the seat is sold or held, or the user
+       is at the reservation limit. */
     Task<ServiceResult<ReservationDto>> ReserveAsync(int eventId, int seatId, int userId);
 
     // Releases a hold. NotFound: no such reservation. Forbidden: it belongs to another user.
@@ -31,6 +32,7 @@ public class ReservationService : IReservationService
 
     // Same message for sold and held seats: buyers don't need to know which.
     private const string SeatTaken = "Koht on juba võetud";
+    private const string EventCancelled = "Üritus on tühistatud.";
 
     private readonly AppDbContext _db;
     private readonly ReservationOptions _options;
@@ -91,6 +93,13 @@ public class ReservationService : IReservationService
         await using var transaction = await _db.Database.BeginTransactionAsync();
 
         var now = DateTime.UtcNow;
+
+        // Inside the transaction, so a cancel (which also takes the write lock) can't slip in
+        // between this check and the insert and leave a hold on a cancelled event.
+        if (await _db.Events.AnyAsync(e => e.Id == eventId && e.Status == EventStatus.Cancelled))
+        {
+            return ServiceResult<ReservationDto>.Conflict(EventCancelled);
+        }
 
         if (await _db.Tickets.AnyAsync(t => t.EventId == eventId && t.SeatId == seatId))
         {

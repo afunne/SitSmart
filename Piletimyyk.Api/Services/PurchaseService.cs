@@ -11,13 +11,14 @@ public interface IPurchaseService
 {
     /* Turns the user's reservation into a ticket at the event's current price and deletes the
        reservation. NotFound: no such reservation. Forbidden: it belongs to another user.
-       Conflict: the hold has expired, or the seat is already sold. */
+       Conflict: the event is cancelled, the hold has expired, or the seat is already sold. */
     Task<ServiceResult<TicketDto>> PurchaseAsync(int reservationId, int userId);
 }
 
 public class PurchaseService : IPurchaseService
 {
     private const string SeatSold = "See koht on juba müüdud.";
+    private const string EventCancelled = "Üritus on tühistatud.";
 
     private readonly AppDbContext _db;
     private readonly ITicketCodeGenerator _codeGenerator;
@@ -58,6 +59,13 @@ public class PurchaseService : IPurchaseService
         if (reservation.UserId != userId)
         {
             return ServiceResult<TicketDto>.Forbidden("Saad osta ainult enda broneeritud kohti.");
+        }
+
+        // Cancelling deletes the event's holds in the same kind of transaction, so this only
+        // catches a hold that was read just before; it keeps a ticket from being sold after a cancel.
+        if (reservation.Event.Status == EventStatus.Cancelled)
+        {
+            return ServiceResult<TicketDto>.Conflict(EventCancelled);
         }
 
         var now = DateTime.UtcNow;
@@ -118,7 +126,7 @@ public class PurchaseService : IPurchaseService
         var startsAt = DateTime.SpecifyKind(ev.StartTime, DateTimeKind.Utc);
         return ServiceResult<TicketDto>.Ok(new TicketDto(
             ticket.Id, ticket.Code, ev.Name, startsAt, ev.Hall.Name,
-            seat.Row, seat.Number, ticket.Price, ticket.PurchasedAt, ticket.UsedAt,
+            seat.Row, seat.Number, ticket.Price, ticket.PurchasedAt, ticket.UsedAt, ticket.RefundedAt,
             _clock.GetTicketStatus(startsAt, ticket.UsedAt, now)));
     }
 }

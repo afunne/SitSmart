@@ -12,12 +12,13 @@ const TICKET_GRID_COLUMNS = { initial: '1', md: '2' } as const
 
 type TabKey = 'today' | 'upcoming' | 'used' | 'expired'
 
-/** One tab per ticket status (TicketDto.status from the API), in this order. */
-const TABS: { key: TabKey; status: TicketStatus; label: string; empty: string; image: string; findMore: boolean }[] = [
-  { key: 'today', status: 'Active', label: 'Täna', empty: 'Tänaseid pileteid pole', image: '/img/seats/seat_red_free.gif', findMore: true },
-  { key: 'upcoming', status: 'Upcoming', label: 'Tulevased', empty: 'Tulevasi pileteid pole', image: '/img/seats/seat_red_mine.gif', findMore: true },
-  { key: 'used', status: 'Used', label: 'Kasutatud', empty: 'Kasutatud pileteid pole', image: '/img/seats/seat_red_sold_tabby.gif', findMore: false },
-  { key: 'expired', status: 'Expired', label: 'Aegunud', empty: 'Aegunud pileteid pole', image: '/img/seats/seat_red_reserved.gif', findMore: false },
+/** The tabs by ticket status (TicketDto.status from the API), in this order. Tickets of a
+ *  cancelled event are no longer valid either, so they go under "Aegunud". */
+const TABS: { key: TabKey; statuses: TicketStatus[]; label: string; empty: string; image: string; findMore: boolean }[] = [
+  { key: 'today', statuses: ['Active'], label: 'Täna', empty: 'Tänaseid pileteid pole', image: '/img/seats/seat_red_free.gif', findMore: true },
+  { key: 'upcoming', statuses: ['Upcoming'], label: 'Tulevased', empty: 'Tulevasi pileteid pole', image: '/img/seats/seat_red_mine.gif', findMore: true },
+  { key: 'used', statuses: ['Used'], label: 'Kasutatud', empty: 'Kasutatud pileteid pole', image: '/img/seats/seat_red_sold_tabby.gif', findMore: false },
+  { key: 'expired', statuses: ['Expired', 'Cancelled'], label: 'Aegunud', empty: 'Aegunud pileteid pole', image: '/img/seats/seat_red_reserved.gif', findMore: false },
 ]
 
 export default function MyTickets() {
@@ -35,10 +36,10 @@ export default function MyTickets() {
   }, [])
 
   // The API sorts them (upcoming events first, then past ones); filtering keeps that order.
-  const withStatus = (status: TicketStatus) => tickets?.filter((t) => t.status === status) ?? []
+  const withStatus = (statuses: TicketStatus[]) => tickets?.filter((t) => statuses.includes(t.status)) ?? []
 
   // Today's tickets are the ones needed at the door, so they open first when there are any.
-  const tab = pickedTab ?? (withStatus('Active').length > 0 ? 'today' : 'upcoming')
+  const tab = pickedTab ?? (withStatus(['Active']).length > 0 ? 'today' : 'upcoming')
 
   return (
     <Container size="4" px="4">
@@ -70,16 +71,16 @@ export default function MyTickets() {
         {tickets && tickets.length > 0 && (
           <Tabs.Root value={tab} onValueChange={(value) => setPickedTab(value as TabKey)}>
             <Tabs.List size="2" className="ticket-tabs ticket-print-hidden">
-              {TABS.map(({ key, status, label }) => (
+              {TABS.map(({ key, statuses, label }) => (
                 <Tabs.Trigger key={key} value={key}>
-                  {label} ({withStatus(status).length})
+                  {label} ({withStatus(statuses).length})
                 </Tabs.Trigger>
               ))}
             </Tabs.List>
 
             {/* Radix renders only the open tab's content, so printing prints just that tab. */}
-            {TABS.map(({ key, status, empty, image, findMore }) => {
-              const list = withStatus(status)
+            {TABS.map(({ key, statuses, empty, image, findMore }) => {
+              const list = withStatus(statuses)
               return (
                 <Tabs.Content key={key} value={key}>
                   <Box pt="5">

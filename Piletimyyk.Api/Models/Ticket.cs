@@ -14,6 +14,10 @@ public class Ticket
     public DateTime PurchasedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UsedAt { get; set; }
 
+    /* When the money was marked as returned (UTC), because the event was cancelled. There are no
+       real payments, so a refund is this timestamp plus an e-mail to the buyer. */
+    public DateTime? RefundedAt { get; set; }
+
     public Event Event { get; set; } = null!;
     public Seat Seat { get; set; } = null!;
     public User User { get; set; } = null!;
