@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   AlertDialog,
   Badge,
@@ -11,6 +11,7 @@ import {
   Link,
   Section,
   Select,
+  Skeleton,
   Spinner,
   Table,
   Text,
@@ -22,9 +23,9 @@ import { Link as RouterLink } from 'react-router'
 import { toast } from 'sonner'
 import { apiFetch } from '../../api/client.ts'
 import { errorMessage } from '../../api/errorMessage.ts'
-import type { CreateEventRequest, EventDto, HallDto } from '../../api/types.ts'
+import type { CancelEventResultDto, CreateEventRequest, EventDto, EventStatsDto, HallDto } from '../../api/types.ts'
 import ErrorCallout from '../../components/ErrorCallout.tsx'
-import { formatDateTime, formatPrice, fromDateTimeLocal, toDateTimeLocal } from '../../utils/format.ts'
+import { formatDateTime, formatPrice, formatTicketCount, fromDateTimeLocal, toDateTimeLocal } from '../../utils/format.ts'
 
 // Same limits as EventService in the API.
 const MAX_NAME_LENGTH = 100
@@ -74,6 +75,11 @@ export default function AdminEvents() {
     setEvents(prev => (prev ?? []).filter(e => e.id !== id))
   }
 
+  // The order doesn't change, so the row is updated in place instead of reloading the list.
+  const handleCancelled = (id: number) => {
+    setEvents(prev => (prev ?? []).map(e => (e.id === id ? { ...e, status: 'Cancelled' } : e)))
+  }
+
   return (
     <Container size="4" px="4">
       <Section size="2">
@@ -113,6 +119,7 @@ export default function AdminEvents() {
                   isPast={Date.parse(event.startsAt) <= loadedAt}
                   onEdit={() => setForm({ event })}
                   onDeleted={handleDeleted}
+                  onCancelled={handleCancelled}
                 />
               ))}
             </Table.Body>
@@ -133,15 +140,22 @@ interface EventRowProps {
   isPast: boolean
   onEdit: () => void
   onDeleted: (id: number) => void
+  onCancelled: (id: number) => void
 }
 
-function EventRow({ event, isPast, onEdit, onDeleted }: EventRowProps) {
+function EventRow({ event, isPast, onEdit, onDeleted, onCancelled }: EventRowProps) {
+  const isCancelled = event.status === 'Cancelled'
   return (
     <Table.Row align="center">
       <Table.RowHeaderCell>
         <Flex align="center" gap="2" wrap="wrap">
-          <Text color={isPast ? 'gray' : undefined}>{event.name}</Text>
-          {isPast && <Badge color="gray">Toimunud</Badge>}
+          <Text color={isPast || isCancelled ? 'gray' : undefined}>{event.name}</Text>
+          {/* Cancelled says more than "Toimunud": a cancelled event never took place. */}
+          {isCancelled ? (
+            <Badge color="red">Tühistatud</Badge>
+          ) : (
+            isPast && <Badge color="gray">Toimunud</Badge>
+          )}
         </Flex>
       </Table.RowHeaderCell>
       <Table.Cell className="tabular">{formatDateTime(event.startsAt)}</Table.Cell>
@@ -149,16 +163,112 @@ function EventRow({ event, isPast, onEdit, onDeleted }: EventRowProps) {
       <Table.Cell justify="end" className="tabular">{formatPrice(event.price)}</Table.Cell>
       <Table.Cell justify="end" className="tabular">{event.totalSeats}</Table.Cell>
       <Table.Cell justify="end">
-        <Flex gap="2" justify="end">
-          <Tooltip content="Muuda">
-            <IconButton variant="soft" color="gray" aria-label={`Muuda: ${event.name}`} onClick={onEdit}>
-              <i className="ti ti-pencil" aria-hidden="true" />
-            </IconButton>
-          </Tooltip>
+        <Flex gap="2" justify="end" align="center">
+          {/* The API refuses to change a cancelled event, and only a future one can be cancelled. */}
+          {!isCancelled && !isPast && <CancelEventDialog event={event} onCancelled={onCancelled} />}
+          {!isCancelled && (
+            <Tooltip content="Muuda">
+              <IconButton variant="soft" color="gray" aria-label={`Muuda: ${event.name}`} onClick={onEdit}>
+                <i className="ti ti-pencil" aria-hidden="true" />
+              </IconButton>
+            </Tooltip>
+          )}
           <DeleteEventDialog event={event} onDeleted={onDeleted} />
         </Flex>
       </Table.Cell>
     </Table.Row>
+  )
+}
+
+/** What the confirmation says will happen to the tickets; sold null = the count couldn't be loaded. */
+function refundText(sold: number | null): string {
+  if (sold === null) return 'Kõik müüdud piletid tagastatakse ja ostjad saavad e-kirja.'
+  if (sold === 0) return 'Pileteid pole müüdud.'
+  return sold === 1
+    ? '1 pilet tagastatakse ja ostja saab e-kirja.'
+    : `${formatTicketCount(sold)} tagastatakse ja ostjad saavad e-kirja.`
+}
+
+interface CancelEventDialogProps {
+  event: EventDto
+  onCancelled: (id: number) => void
+}
+
+/**
+ * "Tühista üritus" + confirmation that says how many tickets will be refunded (the event's stats,
+ * fetched when the dialog opens). Afterwards a toast gives the API's count and total. A 409 (already
+ * cancelled, or it has started meanwhile) is shown as a toast with the API's message.
+ */
+function CancelEventDialog({ event, onCancelled }: CancelEventDialogProps) {
+  const [open, setOpen] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  /** Tickets sold: undefined while loading, null if the stats couldn't be loaded. */
+  const [sold, setSold] = useState<number | null | undefined>(undefined)
+  // Each opening's request; an answer for an earlier opening is ignored.
+  const request = useRef(0)
+
+  const handleOpenChange = (next: boolean) => {
+    if (cancelling) return
+    setOpen(next)
+    if (!next) return
+
+    const id = ++request.current
+    setSold(undefined)
+    apiFetch<EventStatsDto>(`/api/events/${event.id}/stats`)
+      .then(stats => { if (request.current === id) setSold(stats.sold) })
+      // The question still makes sense without the number.
+      .catch(() => { if (request.current === id) setSold(null) })
+  }
+
+  const handleCancel = async () => {
+    setCancelling(true)
+    try {
+      const result = await apiFetch<CancelEventResultDto>(`/api/events/${event.id}/cancel`, { method: 'POST' })
+      setOpen(false)
+      onCancelled(event.id)
+      toast.success('Üritus tühistatud', {
+        description: result.refundedTickets === 0
+          ? 'Pileteid polnud müüdud.'
+          : `Tagastati ${formatTicketCount(result.refundedTickets)}, kokku ${formatPrice(result.refundedTotal)}.`,
+      })
+    } catch (err) {
+      setOpen(false)
+      toast.error(errorMessage(err))
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  return (
+    <AlertDialog.Root open={open} onOpenChange={handleOpenChange}>
+      <AlertDialog.Trigger>
+        <Button variant="outline" color="red" aria-label={`Tühista üritus: ${event.name}`}>
+          <i className="ti ti-calendar-x" aria-hidden="true" /> Tühista üritus
+        </Button>
+      </AlertDialog.Trigger>
+
+      <AlertDialog.Content maxWidth="450px">
+        <AlertDialog.Title>Tühista üritus</AlertDialog.Title>
+        <AlertDialog.Description size="2">
+          Tühistan ürituse „{event.name}“ ({formatDateTime(event.startsAt)})?{' '}
+          {/* The skeleton keeps the sentence's place while the count loads. */}
+          <Skeleton loading={sold === undefined}>
+            <span>{refundText(sold ?? null)}</span>
+          </Skeleton>{' '}
+          Seda ei saa tagasi võtta.
+        </AlertDialog.Description>
+
+        <Flex gap="3" mt="4" justify="end">
+          <AlertDialog.Cancel>
+            <Button variant="soft" color="gray" disabled={cancelling}>Loobu</Button>
+          </AlertDialog.Cancel>
+          {/* A plain Button, not AlertDialog.Action, so the dialog stays open while cancelling. */}
+          <Button color="red" loading={cancelling} disabled={sold === undefined} onClick={handleCancel}>
+            Tühista üritus
+          </Button>
+        </Flex>
+      </AlertDialog.Content>
+    </AlertDialog.Root>
   )
 }
 

@@ -11,6 +11,8 @@ import './Controller.css'
 type CheckResult =
   | { kind: 'allowed'; ticket: CheckInResultDto }
   | { kind: 'used'; code: string; usedAt?: string }
+  // 409 with reason "Cancelled": the event isn't taking place and the ticket was refunded.
+  | { kind: 'cancelled'; code: string }
   | { kind: 'unknown'; code: string }
   // 422: a valid ticket outside its entry window; message is the API's ("Liiga vara - …").
   | { kind: 'early' | 'expired'; code: string; message: string }
@@ -41,11 +43,13 @@ function useDoorEvents() {
     apiFetch<EventDto[]>('/api/events')
       .then(list => {
         if (cancelled) return
-        const today = list.filter(e => isToday(e.startsAt))
+        // Nobody comes to the door of a cancelled event.
+        const active = list.filter(e => e.status !== 'Cancelled')
+        const today = active.filter(e => isToday(e.startsAt))
         setDoorEvents(today.length > 0
           ? { events: today, today: true }
           // The list comes upcoming first, soonest first.
-          : { events: list.filter(e => Date.parse(e.startsAt) > Date.now()).slice(0, MAX_UPCOMING), today: false })
+          : { events: active.filter(e => Date.parse(e.startsAt) > Date.now()).slice(0, MAX_UPCOMING), today: false })
       })
       .catch(err => { if (!cancelled) toast.error(errorMessage(err)) })
     return () => { cancelled = true }
@@ -107,7 +111,10 @@ export default function Controller() {
       setStatsVersion(v => v + 1)
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        setResult({ kind: 'used', code: normalized, usedAt: (err.body as CheckInConflict | undefined)?.usedAt })
+        const conflict = err.body as CheckInConflict | undefined
+        setResult(conflict?.reason === 'Cancelled'
+          ? { kind: 'cancelled', code: normalized }
+          : { kind: 'used', code: normalized, usedAt: conflict?.usedAt })
         setRejected(n => n + 1)
       } else if (err instanceof ApiError && err.status === 404) {
         setResult({ kind: 'unknown', code: normalized })
@@ -334,6 +341,17 @@ function ResultCard({ result }: { result: CheckResult }) {
             {result.usedAt && (
               <Text as="p" size="3" weight="medium" className="tabular">Kasutati {formatDateTime(result.usedAt)}</Text>
             )}
+            <Text as="p" size="2">{result.code}</Text>
+          </div>
+        </div>
+      )
+    case 'cancelled':
+      return (
+        <div className="checkin-result checkin-result--cancelled">
+          <span className="checkin-result-icon"><i className="ti ti-x" aria-hidden="true" /></span>
+          <div className="checkin-result-text">
+            <p className="checkin-result-title">Üritus on tühistatud</p>
+            <Text as="p" size="3" weight="medium">Pilet ei kehti, raha on tagastatud.</Text>
             <Text as="p" size="2">{result.code}</Text>
           </div>
         </div>

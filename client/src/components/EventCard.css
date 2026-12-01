@@ -39,6 +39,14 @@
   font-weight: 700;
 }
 
+/* "Tühistatud" in the picture's other top corner, away from the date. */
+.event-card-cancelled {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  font-weight: 700;
+}
+
 .event-card-date-day {
   font-size: var(--font-size-5);
 }

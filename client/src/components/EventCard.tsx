@@ -8,6 +8,7 @@ import { formatDateTime, formatDay, formatMonthShort, formatPrice, formatWeekday
 import './EventCard.css'
 
 export default function EventCard({ event }: { event: EventDto }) {
+  const cancelled = event.status === 'Cancelled'
   // Fall back to the default picture when there is no URL or it fails to load.
   const [imageFailed, setImageFailed] = useState(false)
   const useDefault = !event.imageUrl || imageFailed
@@ -28,6 +29,9 @@ export default function EventCard({ event }: { event: EventDto }) {
           <span className="event-card-date-day tabular">{formatDay(event.startsAt)}</span>
           <span className="event-card-date-month">{formatMonthShort(event.startsAt)}</span>
         </Badge>
+        {cancelled && (
+          <Badge color="red" variant="solid" size="2" className="event-card-cancelled">Tühistatud</Badge>
+        )}
       </div>
 
       <div className="event-card-body">
@@ -47,9 +51,13 @@ export default function EventCard({ event }: { event: EventDto }) {
 
         <div className="event-card-footer">
           <span className="event-card-price tabular">Alates {formatPrice(event.price)}</span>
-          <Button asChild size="3">
-            <RouterLink to={`/events/${event.id}`} aria-label={`Vali koht: ${event.name}`}>
-              Vali koht
+          {/* A cancelled event's page only says it's off, so the button doesn't offer seats. */}
+          <Button asChild size="3" variant={cancelled ? 'soft' : 'solid'} color={cancelled ? 'gray' : undefined}>
+            <RouterLink
+              to={`/events/${event.id}`}
+              aria-label={cancelled ? `Vaata: ${event.name} (tühistatud)` : `Vali koht: ${event.name}`}
+            >
+              {cancelled ? 'Vaata' : 'Vali koht'}
             </RouterLink>
           </Button>
         </div>

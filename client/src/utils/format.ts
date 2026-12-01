@@ -68,6 +68,11 @@ export function formatPrice(price: number): string {
   return priceFormat.format(price)
 }
 
+/** 1 → "1 pilet", 3 → "3 piletit" */
+export function formatTicketCount(count: number): string {
+  return `${count} ${count === 1 ? 'pilet' : 'piletit'}`
+}
+
 const percentFormat = new Intl.NumberFormat('et-EE', { style: 'percent', maximumFractionDigits: 1 })
 
 /** A percentage given as 0–100, e.g. 33.3 → "33,3%" */

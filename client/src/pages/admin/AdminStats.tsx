@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import {
+  Badge,
+  Callout,
   Card,
   Container,
   DataList,
@@ -18,7 +20,7 @@ import { errorMessage } from '../../api/errorMessage.ts'
 import type { EventDto, EventStatsDto } from '../../api/types.ts'
 import EmptyState from '../../components/EmptyState.tsx'
 import ErrorCallout from '../../components/ErrorCallout.tsx'
-import { formatPercent, formatPrice, formatWeekdayDate } from '../../utils/format.ts'
+import { formatPercent, formatPrice, formatTicketCount, formatWeekdayDate } from '../../utils/format.ts'
 import { SeatSplitDonut } from './StatsCharts.tsx'
 import './AdminStats.css'
 
@@ -119,17 +121,20 @@ export default function AdminStats() {
                         }}
                       >
                         <Table.RowHeaderCell>
-                          {/* The button makes the row usable with the keyboard; its click reaches the row's onClick. */}
-                          <Link asChild weight={selected ? 'bold' : 'medium'} highContrast={selected}>
-                            <button
-                              type="button"
-                              className="stats-row-button"
-                              aria-pressed={selected}
-                              style={{ background: 'none', border: 0, padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
-                            >
-                              {s.name}
-                            </button>
-                          </Link>
+                          <Flex align="center" gap="2" wrap="wrap">
+                            {/* The button makes the row usable with the keyboard; its click reaches the row's onClick. */}
+                            <Link asChild weight={selected ? 'bold' : 'medium'} highContrast={selected}>
+                              <button
+                                type="button"
+                                className="stats-row-button"
+                                aria-pressed={selected}
+                                style={{ background: 'none', border: 0, padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+                              >
+                                {s.name}
+                              </button>
+                            </Link>
+                            {s.status === 'Cancelled' && <Badge color="red">Tühistatud</Badge>}
+                          </Flex>
                         </Table.RowHeaderCell>
                         <Table.Cell justify="end" className="tabular">{s.sold}</Table.Cell>
                         <Table.Cell justify="end" className="tabular">{s.reserved}</Table.Cell>
@@ -158,19 +163,33 @@ export default function AdminStats() {
   )
 }
 
-/** The four totals over all events, as number cards. */
+const eventCount = (n: number) => `${n} ${n === 1 ? 'üritus' : 'üritust'}`
+
+/** The totals over all events as number cards, plus the refunds once an event has been cancelled. */
 function StatsSummary({ stats }: { stats: EventStatsDto[] }) {
-  const sum = (pick: (s: EventStatsDto) => number) => stats.reduce((total, s) => total + pick(s), 0)
-  const sold = sum(s => s.sold)
-  const seats = sum(s => s.totalSeats)
+  const sum = (list: EventStatsDto[], pick: (s: EventStatsDto) => number) =>
+    list.reduce((total, s) => total + pick(s), 0)
+  // A cancelled event's tickets were all refunded and it won't take place, so its seats and
+  // tickets are left out of sales and fill (its revenue is already 0 from the API).
+  const held = stats.filter(s => s.status !== 'Cancelled')
+  const cancelled = stats.length - held.length
+  const sold = sum(held, s => s.sold)
+  const seats = sum(held, s => s.totalSeats)
   // Over all seats, so a big hall counts more than a small one.
   const fill = seats === 0 ? 0 : (sold / seats) * 100
 
   const cards = [
     { label: 'Müüdud piletid', value: String(sold), note: `kokku ${seats} kohast` },
-    { label: 'Keskmine täituvus', value: formatPercent(Math.round(fill)), note: `${stats.length} ${stats.length === 1 ? 'üritus' : 'üritust'}` },
-    { label: 'Müügitulu', value: formatPrice(sum(s => s.revenue)), note: 'kõik üritused' },
-    { label: 'Sisse pääsenud', value: String(sum(s => s.checkedIn)), note: 'kontrollitud piletid' },
+    { label: 'Keskmine täituvus', value: formatPercent(Math.round(fill)), note: eventCount(held.length) },
+    { label: 'Müügitulu', value: formatPrice(sum(stats, s => s.revenue)), note: 'kõik üritused' },
+    { label: 'Sisse pääsenud', value: String(sum(stats, s => s.checkedIn)), note: 'kontrollitud piletid' },
+    ...(cancelled > 0
+      ? [{
+          label: 'Tagastatud',
+          value: formatPrice(sum(stats, s => s.refundedTotal)),
+          note: `${formatTicketCount(sum(stats, s => s.refunded))} · ${eventCount(cancelled)} tühistatud`,
+        }]
+      : []),
   ]
 
   return (
@@ -222,18 +241,31 @@ function FillByEvent({ stats, eventsById }: FillByEventProps) {
                       </span>
                     )}
                   </div>
-                  <div
-                    className="fill-bar"
-                    role="img"
-                    aria-label={`${s.sold} müüdud, ${s.reserved} broneeritud, ${s.free} vaba`}
-                  >
-                    {s.sold > 0 && <span className="fill-bar-sold" style={{ width: share(s.sold, s.totalSeats) }} />}
-                    {s.reserved > 0 && (
-                      <span className="fill-bar-reserved" style={{ width: share(s.reserved, s.totalSeats) }} />
-                    )}
-                  </div>
-                  <span className="fill-row-percent tabular">{formatPercent(Math.round(s.fillPercent))}</span>
-                  <span className="fill-row-count tabular">{s.sold} / {s.totalSeats}</span>
+                  {s.status === 'Cancelled' ? (
+                    // Its sold seats were all refunded, so a fill bar would show an audience that
+                    // isn't coming; what was refunded is shown instead.
+                    <span className="fill-row-cancelled tabular">
+                      <Badge color="red">Tühistatud</Badge>
+                      {s.refunded === 0
+                        ? 'pileteid polnud müüdud'
+                        : `${formatTicketCount(s.refunded)} tagastatud · ${formatPrice(s.refundedTotal)}`}
+                    </span>
+                  ) : (
+                    <>
+                      <div
+                        className="fill-bar"
+                        role="img"
+                        aria-label={`${s.sold} müüdud, ${s.reserved} broneeritud, ${s.free} vaba`}
+                      >
+                        {s.sold > 0 && <span className="fill-bar-sold" style={{ width: share(s.sold, s.totalSeats) }} />}
+                        {s.reserved > 0 && (
+                          <span className="fill-bar-reserved" style={{ width: share(s.reserved, s.totalSeats) }} />
+                        )}
+                      </div>
+                      <span className="fill-row-percent tabular">{formatPercent(Math.round(s.fillPercent))}</span>
+                      <span className="fill-row-count tabular">{s.sold} / {s.totalSeats}</span>
+                    </>
+                  )}
                 </li>
               )
             })}
@@ -316,6 +348,12 @@ function EventStatsCard({ eventId, onLoaded }: EventStatsCardProps) {
         ) : (
           <>
             <Heading as="h2" size="5" mb="4" id="event-stats-heading">{current.name}</Heading>
+            {current.status === 'Cancelled' && (
+              <Callout.Root color="red" size="1" mb="4">
+                <Callout.Icon><i className="ti ti-calendar-x" aria-hidden="true" /></Callout.Icon>
+                <Callout.Text>Üritus on tühistatud, kõik piletid on tagastatud.</Callout.Text>
+              </Callout.Root>
+            )}
             {/* Sold, reserved and free are in the donut's legend. */}
             <SeatSplitDonut stats={current} />
             <DataList.Root mt="4">
@@ -323,6 +361,12 @@ function EventStatsCard({ eventId, onLoaded }: EventStatsCardProps) {
               <StatItem label="Täituvus" value={formatPercent(current.fillPercent)} />
               <StatItem label="Kasutatud" value={`${current.checkedIn} / ${current.sold}`} />
               <StatItem label="Tulu" value={formatPrice(current.revenue)} />
+              {current.refunded > 0 && (
+                <StatItem
+                  label="Tagastatud"
+                  value={`${formatTicketCount(current.refunded)} · ${formatPrice(current.refundedTotal)}`}
+                />
+              )}
             </DataList.Root>
           </>
         )}

@@ -186,8 +186,12 @@ export interface CheckInResultDto {
   usedAt: IsoDateTime
 }
 
-/** Extra field in the 409 ProblemDetails of check-in: when the ticket was first used. */
+/**
+ * Extra fields in the 409 ProblemDetails of check-in: reason "Cancelled" when the event was
+ * cancelled (checked first), otherwise usedAt, when the ticket was first used.
+ */
 export interface CheckInConflict {
+  reason?: 'Cancelled'
   usedAt?: IsoDateTime
 }
 

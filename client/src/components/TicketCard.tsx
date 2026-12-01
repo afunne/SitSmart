@@ -69,7 +69,8 @@ function statusInfo(ticket: TicketDto): { badge: string; className: string } {
 /**
  * A printable ticket: status badge, event info, a perforated edge, and the QR stub with the code.
  * Today's ticket has a Light Ruby frame and a larger QR; a used or expired one is grey and its QR
- * is hidden, so it isn't shown at the door by mistake.
+ * is hidden, so it isn't shown at the door by mistake. So is a cancelled one's, which also has no
+ * "Saada e-postile": the ticket was refunded.
  */
 export default function TicketCard({ ticket }: { ticket: TicketDto }) {
   const { badge, className } = statusInfo(ticket)

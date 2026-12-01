@@ -3,6 +3,7 @@ import {
   Badge,
   Box,
   Button,
+  Callout,
   Card,
   Container,
   Flex,
@@ -41,6 +42,8 @@ import './EventDetail.css'
 const MAX_ACTIVE_RESERVATIONS = 6
 
 const SEAT_TAKEN = 'Koht on juba võetud - vali mõni teine'
+
+const EVENT_CANCELLED = 'Üritus on tühistatud'
 
 /** The seat state each WebSocket message moves a seat to. */
 const SOCKET_SEAT_STATE: Record<SeatMessage['type'], SeatState> = {
@@ -152,17 +155,24 @@ function useEventData(eventId: number) {
     })
   }, [])
 
-  /** Fetches the seat map again, e.g. after a 409 showed that ours was out of date. Throws on failure. */
-  const reloadSeats = useCallback(async () => {
-    const seatMap = await apiFetch<SeatMapDto>(`/api/events/${eventId}/seats`)
-    setData((prev) => (prev && prev.eventId === eventId ? { ...prev, seatMap } : prev))
+  /**
+   * Fetches the event and its seat map again, e.g. after a 409 showed that ours was out of date.
+   * The event too, because the 409 may mean it was cancelled. Returns the event; throws on failure.
+   */
+  const reload = useCallback(async () => {
+    const [event, seatMap] = await Promise.all([
+      apiFetch<EventDto>(`/api/events/${eventId}`),
+      apiFetch<SeatMapDto>(`/api/events/${eventId}/seats`),
+    ])
+    setData((prev) => (prev && prev.eventId === eventId ? { ...prev, event, seatMap } : prev))
+    return event
   }, [eventId])
 
   return {
     data: data?.eventId === eventId ? data : null,
     error: !valid ? 'Üritust ei leitud.' : error?.eventId === eventId ? error.message : null,
     updateSeat,
-    reloadSeats,
+    reload,
   }
 }
 
@@ -171,9 +181,11 @@ const bySeat = (a: ReservationDto, b: ReservationDto) => a.row - b.row || a.numb
 export default function EventDetail() {
   const { id } = useParams()
   const eventId = Number(id)
-  const { data, error, updateSeat, reloadSeats } = useEventData(eventId)
+  const { data, error, updateSeat, reload } = useEventData(eventId)
   const { user } = useAuth()
   const isBuyer = user?.role === 'Buyer'
+  /** Cancelled by an admin: no seat map, nothing to pick or buy. */
+  const isCancelled = data?.event.status === 'Cancelled'
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -195,16 +207,19 @@ export default function EventDetail() {
     return () => { cancelled = true }
   }, [isBuyer])
 
-  /** Brings seats and holds back in line with the server. */
+  /** Brings the event, seats and holds back in line with the server. Returns the event, or null if that failed. */
   const resync = useCallback(async () => {
     try {
-      await Promise.all([reloadSeats(), loadReservations()])
+      const [event] = await Promise.all([reload(), loadReservations()])
+      return event
     } catch (err) {
       toast.error(errorMessage(err))
+      return null
     }
-  }, [reloadSeats, loadReservations])
+  }, [reload, loadReservations])
 
-  const selected = isBuyer ? reservations.filter((r) => r.eventId === eventId).sort(bySeat) : []
+  // Cancelling deleted the event's holds on the server, so none are shown (or counted down) here.
+  const selected = isBuyer && !isCancelled ? reservations.filter((r) => r.eventId === eventId).sort(bySeat) : []
 
   // ---- Hold countdown: to the earliest expiresAt among this event's selected seats ----
 
@@ -297,8 +312,10 @@ export default function EventDetail() {
       setReservations((prev) => [...prev, reservation])
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        toast.error(SEAT_TAKEN)
-        await resync()
+        // A 409 is a taken seat, or the event was cancelled while the page was open; the
+        // reloaded event tells which (and a cancelled one then shows the notice instead of seats).
+        const event = await resync()
+        toast.error(event?.status === 'Cancelled' ? EVENT_CANCELLED : SEAT_TAKEN)
       } else {
         toast.error(errorMessage(err))
       }
@@ -342,7 +359,7 @@ export default function EventDetail() {
       goToLogin()
       return
     }
-    if (purchasing) return
+    if (purchasing || isCancelled) return
     if (seat.state === 'Free') void withPending(seat.seatId, () => reserve(seat))
     else if (seat.state === 'Mine') void withPending(seat.seatId, () => cancel(seat.seatId))
   }
@@ -395,7 +412,7 @@ export default function EventDetail() {
     if (isBuyer) {
       void resync()
     } else {
-      reloadSeats().catch((err) => toast.error(errorMessage(err)))
+      reload().catch((err) => toast.error(errorMessage(err)))
     }
   }
 
@@ -431,7 +448,10 @@ export default function EventDetail() {
               <>
                 {/* key: a new event starts with a fresh load-failure state. */}
                 <EventPicture key={data.event.id} event={data.event} />
-                <p className="event-type-label">{hallTypeInfo(data.event.hallType).label}</p>
+                <Flex align="center" gap="2" wrap="wrap">
+                  <p className="event-type-label">{hallTypeInfo(data.event.hallType).label}</p>
+                  {isCancelled && <Badge color="red" variant="solid" size="2">Tühistatud</Badge>}
+                </Flex>
                 <Heading as="h1" size="8" className="event-detail-title">{data.event.name}</Heading>
                 <div className="event-detail-meta">
                   <span className="tabular">{formatLongDateTime(data.event.startsAt)}</span>
@@ -461,100 +481,110 @@ export default function EventDetail() {
 
           {liveRegion}
 
-          <section className="event-detail-seats" aria-labelledby="seats-heading">
-            <div className="event-detail-seats-header">
-              <Heading as="h2" size="6" id="seats-heading">Vali koht</Heading>
-              {!connected ? (
-                <Badge size="2" color="amber" variant="solid" role="status">
-                  <i className="ti ti-wifi-off" aria-hidden="true" />
-                  Ühendus katkes - proovin uuesti...
-                </Badge>
-              ) : (
-                // Only logged-in users have the live connection (the socket needs the token).
-                user && <Text size="2" className="event-detail-live">Kohad uuenevad reaalajas</Text>
-              )}
-            </div>
-
-            {/* minWidth 0 lets a wide hall scroll inside the card instead of stretching the grid.
-                Less padding on phones, so more seats fit before it scrolls. */}
-            <Card size={{ initial: '1', sm: '3' }} style={{ minWidth: 0 }}>
-              {data ? (
-                <SeatMap
-                  hallType={data.seatMap.hallType}
-                  rows={data.seatMap.rows}
-                  seatsPerRow={data.seatMap.seatsPerRow}
-                  seats={data.seatMap.seats}
-                  onSeatClick={handleSeatClick}
-                  changedSeatIds={changedSeatIds}
-                />
-              ) : (
-                <Flex direction="column" align="center" justify="center" gap="3" py="9" role="status">
-                  <img src="/img/seats/seat_red_reserved.gif" alt="" width={96} height={96} className="pixelated" />
-                  <Text color="gray">Laadin kohti…</Text>
-                </Flex>
-              )}
-            </Card>
-
-            {/* Clicking a free seat already holds it, so the bar lists the held seats and buys them.
-                On phones it sticks to the bottom of the screen while the seat map scrolls past. */}
-            <Card size={{ initial: '2', sm: '3' }} asChild>
-              <section className="selection-bar" aria-labelledby="selection-heading">
-                <div className="selection-bar-seats">
-                  <Text as="p" size="2" id="selection-heading" className="selection-bar-label">Valitud kohad</Text>
-                  {!isBuyer ? (
-                    <Text as="p" size="2">Kohtade valimiseks logi sisse.</Text>
-                  ) : selected.length === 0 ? (
-                    <Text as="p" size="2">Vali saaliplaanilt vaba koht.</Text>
-                  ) : (
-                    <ul className="selection-list">
-                      {selected.map((r) => (
-                        <li key={r.id} className="selection-chip">
-                          <span className="tabular">Rida {rowLabel(r.row)}, koht {r.number}</span>
-                          <IconButton
-                            size="1"
-                            variant="ghost"
-                            color="gray"
-                            radius="full"
-                            disabled={purchasing}
-                            aria-label={`Tühista rida ${rowLabel(r.row)}, koht ${r.number}`}
-                            onClick={() => void withPending(r.seatId, () => cancel(r.seatId))}
+          {isCancelled ? (
+            // No seat map: nothing can be picked, and the buyers' tickets are already refunded.
+            <section className="event-detail-seats" aria-label="Kohad">
+              <Callout.Root color="red" size="3">
+                <Callout.Icon><i className="ti ti-calendar-x" aria-hidden="true" /></Callout.Icon>
+                <Callout.Text>Üritus on tühistatud. Piletite raha tagastatakse.</Callout.Text>
+              </Callout.Root>
+            </section>
+          ) : (
+            <section className="event-detail-seats" aria-labelledby="seats-heading">
+              <div className="event-detail-seats-header">
+                <Heading as="h2" size="6" id="seats-heading">Vali koht</Heading>
+                {!connected ? (
+                  <Badge size="2" color="amber" variant="solid" role="status">
+                    <i className="ti ti-wifi-off" aria-hidden="true" />
+                    Ühendus katkes - proovin uuesti...
+                  </Badge>
+                ) : (
+                  // Only logged-in users have the live connection (the socket needs the token).
+                  user && <Text size="2" className="event-detail-live">Kohad uuenevad reaalajas</Text>
+                )}
+              </div>
+  
+              {/* minWidth 0 lets a wide hall scroll inside the card instead of stretching the grid.
+                  Less padding on phones, so more seats fit before it scrolls. */}
+              <Card size={{ initial: '1', sm: '3' }} style={{ minWidth: 0 }}>
+                {data ? (
+                  <SeatMap
+                    hallType={data.seatMap.hallType}
+                    rows={data.seatMap.rows}
+                    seatsPerRow={data.seatMap.seatsPerRow}
+                    seats={data.seatMap.seats}
+                    onSeatClick={handleSeatClick}
+                    changedSeatIds={changedSeatIds}
+                  />
+                ) : (
+                  <Flex direction="column" align="center" justify="center" gap="3" py="9" role="status">
+                    <img src="/img/seats/seat_red_reserved.gif" alt="" width={96} height={96} className="pixelated" />
+                    <Text color="gray">Laadin kohti…</Text>
+                  </Flex>
+                )}
+              </Card>
+  
+              {/* Clicking a free seat already holds it, so the bar lists the held seats and buys them.
+                  On phones it sticks to the bottom of the screen while the seat map scrolls past. */}
+              <Card size={{ initial: '2', sm: '3' }} asChild>
+                <section className="selection-bar" aria-labelledby="selection-heading">
+                  <div className="selection-bar-seats">
+                    <Text as="p" size="2" id="selection-heading" className="selection-bar-label">Valitud kohad</Text>
+                    {!isBuyer ? (
+                      <Text as="p" size="2">Kohtade valimiseks logi sisse.</Text>
+                    ) : selected.length === 0 ? (
+                      <Text as="p" size="2">Vali saaliplaanilt vaba koht.</Text>
+                    ) : (
+                      <ul className="selection-list">
+                        {selected.map((r) => (
+                          <li key={r.id} className="selection-chip">
+                            <span className="tabular">Rida {rowLabel(r.row)}, koht {r.number}</span>
+                            <IconButton
+                              size="1"
+                              variant="ghost"
+                              color="gray"
+                              radius="full"
+                              disabled={purchasing}
+                              aria-label={`Tühista rida ${rowLabel(r.row)}, koht ${r.number}`}
+                              onClick={() => void withPending(r.seatId, () => cancel(r.seatId))}
+                            >
+                              <i className="ti ti-x" aria-hidden="true" />
+                            </IconButton>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+  
+                  <div className="selection-bar-actions">
+                    {!isBuyer ? (
+                      <Button size="3" onClick={goToLogin}>Logi sisse</Button>
+                    ) : selected.length > 0 && data && (
+                      <>
+                        {remainingMs !== null && (
+                          <span
+                            role="timer"
+                            aria-label={`Aega jäänud ${formatCountdown(remainingMs)}`}
+                            className={remainingMs <= HOLD_WARNING_MS ? 'hold-timer hold-timer--urgent' : 'hold-timer'}
                           >
-                            <i className="ti ti-x" aria-hidden="true" />
-                          </IconButton>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <div className="selection-bar-actions">
-                  {!isBuyer ? (
-                    <Button size="3" onClick={goToLogin}>Logi sisse</Button>
-                  ) : selected.length > 0 && data && (
-                    <>
-                      {remainingMs !== null && (
-                        <span
-                          role="timer"
-                          aria-label={`Aega jäänud ${formatCountdown(remainingMs)}`}
-                          className={remainingMs <= HOLD_WARNING_MS ? 'hold-timer hold-timer--urgent' : 'hold-timer'}
-                        >
-                          <i className="ti ti-clock" aria-hidden="true" />
-                          {formatCountdown(remainingMs)}
+                            <i className="ti ti-clock" aria-hidden="true" />
+                            {formatCountdown(remainingMs)}
+                          </span>
+                        )}
+                        <span className="selection-total tabular">
+                          <VisuallyHidden>Kokku </VisuallyHidden>
+                          {formatPrice(selected.length * data.event.price)}
                         </span>
-                      )}
-                      <span className="selection-total tabular">
-                        <VisuallyHidden>Kokku </VisuallyHidden>
-                        {formatPrice(selected.length * data.event.price)}
-                      </span>
-                      <Button size="3" loading={purchasing} onClick={() => void purchase()}>
-                        Osta
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </section>
-            </Card>
-          </section>
+                        <Button size="3" loading={purchasing} onClick={() => void purchase()}>
+                          Osta
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </section>
+              </Card>
+            </section>
+          )}
         </div>
       </Section>
     </Container>

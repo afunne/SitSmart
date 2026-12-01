@@ -181,11 +181,14 @@
   color: var(--success);
 }
 
-.checkin-result--used {
+/* Used and cancelled both mean "don't let in". */
+.checkin-result--used,
+.checkin-result--cancelled {
   background: var(--error);
 }
 
-.checkin-result--used .checkin-result-icon {
+.checkin-result--used .checkin-result-icon,
+.checkin-result--cancelled .checkin-result-icon {
   color: var(--error);
 }
 
