@@ -24,6 +24,28 @@ public static class DbSeeder
     // A buyer whose only tickets are for tomorrow: scanning them today shows "Pilet kehtib alles ...".
     private const string TomorrowBuyerEmail = "homme@sitsmart.ee";
 
+    /* Filler visitors who own most of the sold seats, so the named test accounts only have a few
+       tickets each and "Minu piletid" stays readable. Not in the README; same password as the buyers. */
+    private const int FillerBuyerCount = 10;
+    private const string FillerEmailPrefix = "kylastaja";
+    private const string FillerEmailDomain = "@sitsmart.ee";
+
+    // The demo events where buyer@ has 2 tickets (on the past one: 1 used, 1 never scanned).
+    private static readonly HashSet<string> BuyerEvents =
+    [
+        "Sügiskontsert: puhkpilliorkester",
+        "Stand-up: reede õhtu klubis",
+        "Talvekontsert: klaver ja keelpillid",
+        "Kinoklassika: mustvalge õhtu"
+    ];
+
+    // The demo events where buyer2@ has 2 tickets.
+    private static readonly HashSet<string> Buyer2Events =
+    [
+        "Improteater: publik otsustab",
+        "Jõulukontsert: koor ja orkester"
+    ];
+
     public static async Task SeedAsync(AppDbContext db)
     {
         await SeedUsersAsync(db);
@@ -56,8 +78,19 @@ public static class DbSeeder
             db.Users.Add(user);
         }
 
+        // One hash shared by all fillers: hashing is slow on purpose, and the hash (salt included)
+        // doesn't depend on the user, so it verifies for each of them.
+        var fillerHash = hasher.HashPassword(new User(), "Buyer123!");
+        for (var n = 1; n <= FillerBuyerCount; n++)
+        {
+            db.Users.Add(new User { Email = FillerEmail(n), Role = Roles.Buyer, PasswordHash = fillerHash });
+        }
+
         await db.SaveChangesAsync();
     }
+
+    // kylastaja1@sitsmart.ee ... kylastaja10@sitsmart.ee
+    private static string FillerEmail(int n) => $"{FillerEmailPrefix}{n}{FillerEmailDomain}";
 
     /* Four halls (one of each type), nine events over the next three weeks, one that is over,
        one today and one tomorrow (for the check-in demo), sold tickets with different fill levels,
@@ -73,11 +106,14 @@ public static class DbSeeder
             .Where(u => u.Email == BuyerEmail || u.Email == Buyer2Email || u.Email == TomorrowBuyerEmail)
             .ToDictionaryAsync(u => u.Email);
 
-        if (buyers.Count < 3)
-        {
-            // Halls without demo tickets are still useful; this only happens if users were changed by hand.
-            buyers.Clear();
-        }
+        var fillerEmails = Enumerable.Range(1, FillerBuyerCount).Select(FillerEmail).ToList();
+        var fillers = await db.Users
+            .Where(u => fillerEmails.Contains(u.Email))
+            .OrderBy(u => u.Id)
+            .ToListAsync();
+
+        // Halls without demo tickets are still useful; this only happens if users were changed by hand.
+        var hasTicketOwners = buyers.Count == 3 && fillers.Count == FillerBuyerCount;
 
         var bigHall = CreateHall("Suur saal", HallType.Concert, rows: 8, seatsPerRow: 12);
         var smallHall = CreateHall("Väike saal", HallType.Theatre, rows: 5, seatsPerRow: 8);
@@ -159,9 +195,9 @@ public static class DbSeeder
 
         db.Halls.AddRange(bigHall, smallHall, cinema, comedyClub);
 
-        if (buyers.Count == 3)
+        if (hasTicketOwners)
         {
-            AddTicketsAndHolds(db, events, buyers[BuyerEmail], buyers[Buyer2Email], now);
+            AddTicketsAndHolds(db, events, buyers[BuyerEmail], buyers[Buyer2Email], fillers, now);
             AddTodayTickets(db, todayEvent, comedyClub, buyers[BuyerEmail], buyers[Buyer2Email], now);
             AddTomorrowTickets(db, tomorrowEvent, comedyClub, buyers[TomorrowBuyerEmail], now);
         }
@@ -214,9 +250,10 @@ public static class DbSeeder
 
     /* Sold tickets for every event and a few holds for buyer2@. Seats are shuffled once per event,
        the first ones are sold and the next ones are held, so a seat never has both a ticket and
-       a reservation (both have a unique index on event + seat). */
+       a reservation (both have a unique index on event + seat). The sold seats belong to random
+       filler visitors, except 2 per event for buyer@ (BuyerEvents) and buyer2@ (Buyer2Events). */
     private static void AddTicketsAndHolds(AppDbContext db, List<(Event Event, Hall Hall, double Fill)> events,
-        User buyer, User buyer2, DateTime now)
+        User buyer, User buyer2, List<User> fillers, DateTime now)
     {
         var random = new Random(RandomSeed);
         var codeGenerator = new TicketCodeGenerator();
@@ -234,8 +271,31 @@ public static class DbSeeder
             var soldCount = (int)Math.Round(seats.Count * fill);
             var isPast = ev.StartTime < now;
 
-            // On the past event 70% of the tickets were scanned at the door.
+            // On the past event 70% of the tickets were scanned at the door (the first usedCount).
             var usedCount = isPast ? (int)Math.Round(soldCount * 0.7) : 0;
+
+            var owners = new User[soldCount];
+            for (var i = 0; i < soldCount; i++)
+            {
+                owners[i] = fillers[random.Next(fillers.Count)];
+            }
+
+            if (BuyerEvents.Contains(ev.Name))
+            {
+                // On the past event one scanned and one never scanned ticket, so buyer@'s
+                // "Kasutatud" and "Aegunud" tabs both have one; elsewhere two seats side by side.
+                var (first, second) = isPast && usedCount < soldCount
+                    ? (0, usedCount)
+                    : AdjacentPair(seats, soldCount);
+                owners[first] = buyer;
+                owners[second] = buyer;
+            }
+            else if (Buyer2Events.Contains(ev.Name))
+            {
+                var (first, second) = AdjacentPair(seats, soldCount);
+                owners[first] = buyer2;
+                owners[second] = buyer2;
+            }
 
             for (var i = 0; i < soldCount; i++)
             {
@@ -251,7 +311,7 @@ public static class DbSeeder
                     Code = codeGenerator.Generate(),
                     Event = ev,
                     Seat = seats[i],
-                    User = i % 2 == 0 ? buyer : buyer2,
+                    User = owners[i],
                     Price = ev.Price,
                     PurchasedAt = purchasedAt,
                     UsedAt = i < usedCount ? ev.StartTime.AddMinutes(10) : null
@@ -273,6 +333,24 @@ public static class DbSeeder
                 }
             }
         }
+    }
+
+    /* Two of the first soldCount seats that are side by side (same row, numbers n and n + 1), like
+       two friends buying together. The first two sold seats if there is no such pair. */
+    private static (int First, int Second) AdjacentPair(List<Seat> seats, int soldCount)
+    {
+        for (var a = 0; a < soldCount; a++)
+        {
+            for (var b = 0; b < soldCount; b++)
+            {
+                if (seats[b].Row == seats[a].Row && seats[b].Number == seats[a].Number + 1)
+                {
+                    return (a, b);
+                }
+            }
+        }
+
+        return (0, 1);
     }
 
     // Two unused tickets side by side for homme@, the only tickets that account has.
