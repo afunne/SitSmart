@@ -157,6 +157,11 @@ export interface TicketDto {
   status: TicketStatus
 }
 
+/** 202 from POST /api/tickets/{code}/email: the address the ticket went to. */
+export interface TicketEmailSentDto {
+  email: string
+}
+
 // ---- Check-in (Dtos/CheckInResultDto.cs) ----
 
 /** 200 from POST /api/tickets/{code}/check-in. usedAt: the moment it was just checked in. */

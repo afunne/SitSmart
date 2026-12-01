@@ -265,6 +265,7 @@ App passwords, kaheastmeline kinnitus peab olema sees): `smtp.gmail.com`, port `
 | `GET`    | `/api/events/stats`                  | Admin            | Kõigi ürituste statistika                               |
 | `GET`    | `/api/tickets/my`                    | Buyer            | Enda piletid                                            |
 | `GET`    | `/api/tickets/{code}/qr`             | omanik või Admin | Pileti QR-kood (PNG)                                    |
+| `POST`   | `/api/tickets/{code}/email`          | omanik (Buyer)   | Pilet uuesti e-postile (202; 429, kui saadeti alla minuti tagasi) |
 | `POST`   | `/api/tickets/{code}/check-in`       | Controller       | Pileti märkimine kasutatuks (409, kui juba kasutatud; 422 väljaspool sissepääsuaega) |
 
 </details>
@@ -560,6 +561,7 @@ as both `User` and `From`.
 | `GET`    | `/api/events/stats`                  | Admin          | Statistics of all events                                    |
 | `GET`    | `/api/tickets/my`                    | Buyer          | Your tickets                                                |
 | `GET`    | `/api/tickets/{code}/qr`             | owner or Admin | The ticket's QR code (PNG)                                  |
+| `POST`   | `/api/tickets/{code}/email`          | owner (Buyer)  | E-mail the ticket again (202; 429 if sent less than a minute ago) |
 | `POST`   | `/api/tickets/{code}/check-in`       | Controller     | Mark the ticket as used (409 if it already was; 422 outside the entry window) |
 
 </details>

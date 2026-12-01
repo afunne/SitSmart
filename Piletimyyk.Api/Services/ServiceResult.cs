@@ -1,6 +1,6 @@
 namespace Piletimyyk.Api.Services;
 
-// Why a service call failed. Controllers map these to 404 / 400 / 409 / 403 / 422.
+// Why a service call failed. Controllers map these to 404 / 400 / 409 / 403 / 422 / 429 / 503.
 public enum ServiceErrorType
 {
     NotFound,
@@ -12,7 +12,13 @@ public enum ServiceErrorType
 
     /* The request is valid and the resource exists, but it can't be done right now
        (e.g. a ticket checked in on the wrong day). */
-    Unprocessable
+    Unprocessable,
+
+    // The same action was done too recently; try again later (e.g. resending a ticket e-mail).
+    TooManyRequests,
+
+    // Another service the action depends on failed (e.g. the SMTP server); try again later.
+    Unavailable
 }
 
 // Outcome of a service call without a return value.
@@ -84,4 +90,10 @@ public class ServiceResult<T> : ServiceResult
     // Unprocessable with extra fields for the client; see ServiceResult.ErrorData.
     public static ServiceResult<T> Unprocessable(string error, IReadOnlyDictionary<string, object?> errorData) =>
         new(false, default, error, ServiceErrorType.Unprocessable, errorData);
+
+    public static ServiceResult<T> Unavailable(string error) => new(false, default, error, ServiceErrorType.Unavailable);
+
+    // TooManyRequests with extra fields for the client (e.g. "retryAfterSeconds").
+    public static ServiceResult<T> TooManyRequests(string error, IReadOnlyDictionary<string, object?> errorData) =>
+        new(false, default, error, ServiceErrorType.TooManyRequests, errorData);
 }

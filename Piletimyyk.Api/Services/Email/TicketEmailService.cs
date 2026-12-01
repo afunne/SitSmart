@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Piletimyyk.Api.Data;
+using Piletimyyk.Api.Dtos;
 
 namespace Piletimyyk.Api.Services.Email;
 
@@ -13,6 +14,12 @@ public interface ITicketEmailService
        code as an inline picture. Returns the address it went to, or null when none of the tickets
        belong to the user (nothing is sent). Throws when the SMTP server fails. */
     Task<string?> SendTicketsAsync(int userId, IReadOnlyCollection<int> ticketIds, CancellationToken cancellationToken = default);
+
+    /* The "Saada e-postile" button: sends one ticket again, right away (not queued), so the buyer
+       learns if it failed. NotFound: no such ticket. Forbidden: someone else's ticket.
+       TooManyRequests: it was sent less than a minute ago (ErrorData["retryAfterSeconds"]).
+       Unavailable: the SMTP server failed (logged); the minute is then given back. */
+    Task<ServiceResult<TicketEmailSentDto>> ResendAsync(string code, int userId, CancellationToken cancellationToken = default);
 }
 
 /* The ticket e-mail: Ink Purple header with the logo, one Light Ruby framed block per ticket with
@@ -41,6 +48,8 @@ public class TicketEmailService : ITicketEmailService
     private readonly EventClock _clock;
     private readonly EmailOptions _emailOptions;
     private readonly CheckInOptions _checkInOptions;
+    private readonly TicketEmailThrottle _throttle;
+    private readonly ILogger<TicketEmailService> _logger;
 
     public TicketEmailService(
         AppDbContext db,
@@ -48,14 +57,18 @@ public class TicketEmailService : ITicketEmailService
         IQrCodeService qrCodeService,
         EventClock clock,
         IOptions<EmailOptions> emailOptions,
-        IOptions<CheckInOptions> checkInOptions)
+        IOptions<CheckInOptions> checkInOptions,
+        TicketEmailThrottle throttle,
+        ILogger<TicketEmailService> logger)
     {
+        _logger = logger;
         _db = db;
         _sender = sender;
         _qrCodeService = qrCodeService;
         _clock = clock;
         _emailOptions = emailOptions.Value;
         _checkInOptions = checkInOptions.Value;
+        _throttle = throttle;
     }
 
     public async Task<string?> SendTicketsAsync(int userId, IReadOnlyCollection<int> ticketIds, CancellationToken cancellationToken = default)
@@ -83,6 +96,54 @@ public class TicketEmailService : ITicketEmailService
 
         await _sender.SendAsync(new EmailMessage(to, subject, BuildHtml(tickets), BuildText(tickets), images), cancellationToken);
         return to;
+    }
+
+    public async Task<ServiceResult<TicketEmailSentDto>> ResendAsync(string code, int userId, CancellationToken cancellationToken = default)
+    {
+        // Codes are generated in upper case; accept a hand-typed lower-case one too.
+        var normalized = code.Trim().ToUpperInvariant();
+
+        var ticket = await _db.Tickets.AsNoTracking()
+            .Where(t => t.Code == normalized)
+            .Select(t => new { t.Id, t.UserId })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (ticket is null)
+        {
+            return ServiceResult<TicketEmailSentDto>.NotFound("Piletit ei leitud.");
+        }
+
+        if (ticket.UserId != userId)
+        {
+            return ServiceResult<TicketEmailSentDto>.Forbidden("Saad saata ainult enda pileteid.");
+        }
+
+        // With e-mail off nothing would go out; don't tell the buyer it was sent.
+        if (!_emailOptions.Enabled)
+        {
+            return ServiceResult<TicketEmailSentDto>.Unavailable("E-posti saatmine pole praegu sisse lülitatud.");
+        }
+
+        if (!_throttle.TryAcquire(ticket.Id, DateTime.UtcNow, out var retryAfter))
+        {
+            var seconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
+            return ServiceResult<TicketEmailSentDto>.TooManyRequests(
+                $"See pilet saadeti just. Proovi uuesti {seconds} sekundi pärast.",
+                new Dictionary<string, object?> { ["retryAfterSeconds"] = seconds });
+        }
+
+        try
+        {
+            var to = await SendTicketsAsync(userId, [ticket.Id], cancellationToken);
+            return ServiceResult<TicketEmailSentDto>.Ok(new TicketEmailSentDto(to!));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Nothing was sent, so the buyer may try again right away.
+            _throttle.Release(ticket.Id);
+            _logger.LogError(ex, "Ticket e-mail for ticket {TicketId} could not be resent", ticket.Id);
+            return ServiceResult<TicketEmailSentDto>.Unavailable("E-kirja ei õnnestunud saata. Proovi hiljem uuesti.");
+        }
     }
 
     private record TicketInfo(

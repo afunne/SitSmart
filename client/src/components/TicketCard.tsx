@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Badge, Card, Flex, Skeleton, Spinner, VisuallyHidden } from '@radix-ui/themes'
-import { apiFetchBlob } from '../api/client.ts'
-import type { TicketDto } from '../api/types.ts'
+import { Badge, Button, Card, Flex, Skeleton, Spinner, VisuallyHidden } from '@radix-ui/themes'
+import { toast } from 'sonner'
+import { apiFetch, apiFetchBlob } from '../api/client.ts'
+import { errorMessage } from '../api/errorMessage.ts'
+import type { TicketDto, TicketEmailSentDto } from '../api/types.ts'
 import { arrivalAdvice } from '../utils/entry.ts'
 import { formatDate, formatDateTime, formatPrice, rowLabel } from '../utils/format.ts'
 import '../styles/ticket.css'
@@ -106,6 +108,7 @@ export default function TicketCard({ ticket }: { ticket: TicketDto }) {
               {arrivalAdvice(ticket.startsAt)}
             </p>
           )}
+          {showQr && <EmailTicketButton ticket={ticket} />}
         </div>
 
         <div className="ticket-stub">
@@ -121,6 +124,42 @@ export default function TicketCard({ ticket }: { ticket: TicketDto }) {
         </div>
       </div>
     </article>
+  )
+}
+
+/**
+ * "Saada e-postile": sends this ticket with its QR code to the buyer's own e-mail again.
+ * The API allows it once a minute per ticket; its 429 message says how long to wait.
+ */
+function EmailTicketButton({ ticket }: { ticket: TicketDto }) {
+  const [sending, setSending] = useState(false)
+
+  const send = async () => {
+    setSending(true)
+    try {
+      const { email } = await apiFetch<TicketEmailSentDto>(
+        `/api/tickets/${encodeURIComponent(ticket.code)}/email`,
+        { method: 'POST' },
+      )
+      toast.success(`Pilet saadeti aadressile ${email}`)
+    } catch (err) {
+      toast.error(errorMessage(err))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      size="2"
+      variant="outline"
+      loading={sending}
+      onClick={() => void send()}
+      className="ticket-email-button ticket-print-hidden"
+    >
+      <i className="ti ti-mail" aria-hidden="true" /> Saada e-postile
+    </Button>
   )
 }
 

@@ -13,6 +13,15 @@ export function errorMessage(err: unknown): string {
     case 403: return 'Sul pole selle tegevuse jaoks õigusi'
     case 404: return 'Ei leitud'
     case 409: return err.message
+    // "Try again in N seconds": the API's own message says how long.
+    case 429: return err.message
+    // The API's 503 (e.g. e-mail couldn't be sent) is ProblemDetails with an Estonian "detail";
+    // a 503 page from a proxy is not, and gets the general message below.
+    case 503: {
+      const detail = (err.body as { detail?: unknown } | undefined)?.detail
+      if (typeof detail === 'string') return detail
+      break
+    }
   }
 
   // ASP.NET's own 5xx titles are in English.

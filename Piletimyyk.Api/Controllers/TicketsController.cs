@@ -3,11 +3,12 @@ using Microsoft.AspNetCore.Mvc;
 using Piletimyyk.Api.Dtos;
 using Piletimyyk.Api.Models;
 using Piletimyyk.Api.Services;
+using Piletimyyk.Api.Services.Email;
 
 namespace Piletimyyk.Api.Controllers;
 
-/* Buyers see the tickets they have bought; owners and admins can get a ticket's QR code;
-   controllers check tickets in at the door. */
+/* Buyers see the tickets they have bought and can e-mail them to themselves again; owners and
+   admins can get a ticket's QR code; controllers check tickets in at the door. */
 [ApiController]
 [Route("api/tickets")]
 // Roles are set per action: a class-level role would also apply to every action and can't be
@@ -19,11 +20,13 @@ public class TicketsController : ControllerBase
 {
     private readonly ITicketService _ticketService;
     private readonly ICheckInService _checkInService;
+    private readonly ITicketEmailService _ticketEmailService;
 
-    public TicketsController(ITicketService ticketService, ICheckInService checkInService)
+    public TicketsController(ITicketService ticketService, ICheckInService checkInService, ITicketEmailService ticketEmailService)
     {
         _ticketService = ticketService;
         _checkInService = checkInService;
+        _ticketEmailService = ticketEmailService;
     }
 
     // The caller's tickets: upcoming events first (soonest first), then past ones.
@@ -44,6 +47,21 @@ public class TicketsController : ControllerBase
     {
         var result = await _ticketService.GetQrPngAsync(code, User.GetRequiredUserId(), User.IsInRole(Roles.Admin));
         return this.ToFileResult(result, "image/png");
+    }
+
+    /* Sends the ticket (with its QR code) to the owner's e-mail again: 202 with the address.
+       403 for someone else's ticket, 429 if it was sent less than a minute ago,
+       503 if e-mail is off or the SMTP server failed. */
+    [HttpPost("{code}/email")]
+    [Authorize(Roles = Roles.Buyer)]
+    [ProducesResponseType(typeof(TicketEmailSentDto), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<TicketEmailSentDto>> ResendEmail(string code, CancellationToken cancellationToken)
+    {
+        var result = await _ticketEmailService.ResendAsync(code, User.GetRequiredUserId(), cancellationToken);
+        return this.ToAcceptedResult(result);
     }
 
     /* Marks the ticket as used. 409 if it was already used (the message says when),

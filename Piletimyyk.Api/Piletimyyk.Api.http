@@ -413,6 +413,31 @@ GET {{host}}/api/tickets/{{purchaseA.response.body.$.code}}/qr
 GET {{host}}/api/tickets/{{unknownCode}}/qr
 Authorization: Bearer {{loginAdmin.response.body.$.token}}
 
+### E-mail the ticket to its owner again (smtp4dev must be running, see README "E-post")
+# Expected: 202 ({ "email": "buyer@sitsmart.ee" }); the e-mail is at http://localhost:5000
+POST {{host}}/api/tickets/{{purchaseA.response.body.$.code}}/email
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+
+### E-mail the same ticket again right away
+# Expected: 429 ("See pilet saadeti just. Proovi uuesti N sekundi pärast.", "retryAfterSeconds")
+POST {{host}}/api/tickets/{{purchaseA.response.body.$.code}}/email
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+
+### E-mail someone else's ticket
+# Expected: 403 (owner only)
+POST {{host}}/api/tickets/{{purchaseA.response.body.$.code}}/email
+Authorization: Bearer {{loginBuyer2.response.body.$.token}}
+
+### E-mail an unknown ticket
+# Expected: 404
+POST {{host}}/api/tickets/{{unknownCode}}/email
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
+
+### E-mail a ticket as a controller
+# Expected: 403 (buyers only)
+POST {{host}}/api/tickets/{{purchaseA.response.body.$.code}}/email
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
 ### Check-in as a buyer
 # Expected: 403 (controllers only)
 POST {{host}}/api/tickets/{{purchaseA.response.body.$.code}}/check-in
