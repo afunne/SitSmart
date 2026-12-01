@@ -1,0 +1,385 @@
+/* The design system page (Design.tsx). One column on phones. */
+
+.design-page {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.design-page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.design-page code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.875em;
+}
+
+/* Lavender on Ink Purple: 12.0:1. */
+.design-eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lavender);
+}
+
+.design-lead {
+  max-width: 60ch;
+  margin-top: 8px;
+  color: var(--lavender);
+}
+
+/* ---- Jump menu: sticks to the top while the sections scroll under it ---- */
+
+.design-jump {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -24px 0 0;
+  padding: 10px 0;
+  background: var(--ink);
+  border-bottom: 1px solid var(--royal);
+}
+
+.design-jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.design-jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--off-white);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.design-jump a:hover {
+  background: var(--plum-raised);
+}
+
+/* The heading stays clear of the sticky menu after a jump. */
+.design-section {
+  scroll-margin-top: 80px;
+}
+
+.design-block + .design-block {
+  margin-top: 32px;
+}
+
+.design-subheading {
+  margin-bottom: 12px;
+}
+
+/* Samples that would look stretched across the whole width. */
+.design-narrow {
+  max-width: 480px;
+}
+
+.design-frame {
+  max-width: 480px;
+  background: var(--plum);
+  border: 1px solid var(--royal);
+  border-radius: 16px;
+}
+
+/* ---- Colors: square + text; clicking copies the hex ---- */
+
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.swatch {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--plum);
+  border: 1px solid var(--royal);
+  border-radius: 14px;
+  color: var(--off-white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.swatch:hover {
+  border-color: var(--border-strong);
+}
+
+.swatch-color {
+  display: block;
+  height: 72px;
+  /* A dark color on the dark card still shows where it ends. */
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.12);
+}
+
+.swatch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 12px;
+}
+
+.swatch-name {
+  font-weight: 600;
+}
+
+.swatch-variable,
+.swatch-hex {
+  font-size: 13px;
+  color: var(--lavender);
+}
+
+/* ---- Typography ---- */
+
+.type-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.type-row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--royal);
+}
+
+.type-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--lavender);
+}
+
+.type-element {
+  font-weight: 600;
+  color: var(--off-white);
+}
+
+.type-sample {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Pixel art ---- */
+
+.pixel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.pixel-row + .pixel-row {
+  margin-top: 16px;
+}
+
+.pixel-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--lavender);
+}
+
+.stage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stage-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+  background: var(--plum);
+  border: 1px solid var(--royal);
+  border-radius: 14px;
+}
+
+/* 480 px wide at most: pixel art isn't scaled up, only down on narrow screens. */
+.stage-figure img {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.stage-figure figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.stage-figure code {
+  color: var(--lavender);
+}
+
+/* ---- Components ---- */
+
+.component-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 20px 16px;
+}
+
+.component-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.component-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.component-props {
+  font-size: 12px;
+  color: var(--lavender);
+  overflow-wrap: anywhere;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+/* ---- Screens ---- */
+
+.screen-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.screen-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+/* Every picture fits whole in the same 16:10 frame, phones and tall pages included. */
+.screen-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  /* Without it the picture's own height would stretch the frame past 16:10. */
+  overflow: hidden;
+  padding: 12px;
+  background: var(--plum);
+  border: 1px solid var(--royal);
+  border-radius: 14px;
+  cursor: zoom-in;
+}
+
+.screen-thumb:hover {
+  border-color: var(--border-strong);
+}
+
+.screen-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.screen-figure figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.screen-title {
+  font-weight: 600;
+}
+
+.screen-size {
+  font-size: 13px;
+  color: var(--lavender);
+}
+
+.screen-dialog-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+/* ---- Phones: one column ---- */
+
+@media (max-width: 767px) {
+  .design-page {
+    gap: 40px;
+  }
+
+  /* The chips stay on one line and scroll sideways. */
+  .design-jump ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .design-jump li {
+    flex: none;
+  }
+
+  /* A swatch is a row: color on the left, text on the right. */
+  .swatch-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .swatch {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .swatch-color {
+    flex: none;
+    width: 72px;
+    height: auto;
+    box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.12);
+  }
+
+  .type-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .stage-grid,
+  .result-grid,
+  .screen-grid,
+  .component-grid {
+    grid-template-columns: 1fr;
+  }
+}

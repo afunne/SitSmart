@@ -61,7 +61,8 @@ export default function Layout() {
   ))
 
   return (
-    <>
+    // A column at least as tall as the screen, so the footer sits at the bottom of a short page.
+    <div className="site-shell">
       <SkipLink />
       <header className="site-header" onKeyDown={handleHeaderKeyDown}>
         <Container size="4" px="4">
@@ -143,9 +144,24 @@ export default function Layout() {
       </header>
 
       {/* tabIndex -1: the skip link moves focus here. */}
-      <main id={MAIN_ID} tabIndex={-1}>
+      <main id={MAIN_ID} tabIndex={-1} className="site-main">
         <Outlet />
       </main>
-    </>
+
+      <footer className="site-footer">
+        <Container size="4" px="4">
+          <div className="site-footer-bar">
+            <span>SitSmart - piletimüük istekoha valikuga</span>
+            <nav aria-label="Jalus">
+              <ul className="footer-links">
+                <li>
+                  <NavLink to="/disain" className="footer-link">Disain</NavLink>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        </Container>
+      </footer>
+    </div>
   )
 }

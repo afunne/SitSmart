@@ -1,0 +1,80 @@
+/* The check-in result card (CheckInResultCard.tsx): the controller page and /disain. */
+
+/* Ink Purple text on all three backgrounds (at least 4.5:1); an icon and a word in each,
+   so the result doesn't rely on color alone. */
+.checkin-result {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 16px;
+  color: var(--ink);
+}
+
+.checkin-result p {
+  margin: 0;
+}
+
+/* The icon in a dark circle, in the card's own color. */
+.checkin-result-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--ink);
+  font-size: 26px;
+}
+
+.checkin-result-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checkin-result-title {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.checkin-result--allowed {
+  background: var(--success);
+}
+
+.checkin-result--allowed .checkin-result-icon {
+  color: var(--success);
+}
+
+/* Used and cancelled both mean "don't let in". */
+.checkin-result--used,
+.checkin-result--cancelled {
+  background: var(--error);
+}
+
+.checkin-result--used .checkin-result-icon,
+.checkin-result--cancelled .checkin-result-icon {
+  color: var(--error);
+}
+
+.checkin-result--unknown {
+  background: var(--seat-reserved);
+}
+
+.checkin-result--unknown .checkin-result-icon {
+  color: var(--seat-reserved);
+}
+
+/* A real ticket at the wrong time (too early, or the entry window has closed). */
+.checkin-result--warning {
+  background: var(--warning);
+}
+
+.checkin-result--warning .checkin-result-icon {
+  color: var(--warning);
+}

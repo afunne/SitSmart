@@ -142,6 +142,58 @@
   outline-offset: 2px;
 }
 
+/* ---- Page column and footer ---- */
+
+.site-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.site-main {
+  flex: 1 0 auto;
+}
+
+/* Text Muted on Ink Purple: 7.8:1. */
+.site-footer {
+  border-top: 1px solid var(--royal);
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.site-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 20px 0;
+}
+
+.footer-links {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Rose Ruby on Ink Purple; 44px tall to tap. */
+.footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--rose);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer-link[aria-current='page'] {
+  color: var(--off-white);
+  text-decoration: none;
+  font-weight: 600;
+}
+
 /* ---- Phones: logo + ☰ button, the menu in a panel under the bar ---- */
 
 .menu-button,

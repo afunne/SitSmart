@@ -1,21 +1,13 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
-import { Button, Container, Heading, Section, Text, TextField } from '@radix-ui/themes'
+import { Button, Container, Heading, Section, TextField } from '@radix-ui/themes'
 import { toast } from 'sonner'
 import { ApiError, apiFetch } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import type { CheckInConflict, CheckInRejection, CheckInResultDto, EventDto, EventStatsDto } from '../api/types.ts'
+import CheckInResultCard, { type CheckResult } from '../components/CheckInResultCard.tsx'
 import { doorsOpenAt } from '../utils/entry.ts'
-import { formatDateTime, formatTime, formatWeekdayDate, rowLabel } from '../utils/format.ts'
+import { formatTime, formatWeekdayDate } from '../utils/format.ts'
 import './Controller.css'
-
-type CheckResult =
-  | { kind: 'allowed'; ticket: CheckInResultDto }
-  | { kind: 'used'; code: string; usedAt?: string }
-  // 409 with reason "Cancelled": the event isn't taking place and the ticket was refunded.
-  | { kind: 'cancelled'; code: string }
-  | { kind: 'unknown'; code: string }
-  // 422: a valid ticket outside its entry window; message is the API's ("Liiga vara - …").
-  | { kind: 'early' | 'expired'; code: string; message: string }
 
 /** html5-qrcode finds its container by id. */
 const SCANNER_ID = 'checkin-qr-reader'
@@ -292,7 +284,7 @@ export default function Controller() {
 
         {/* Always rendered, so screen readers announce each new result in it. */}
         <div role="status" aria-live="polite" aria-atomic="true">
-          {result && <ResultCard result={result} />}
+          {result && <CheckInResultCard result={result} />}
         </div>
 
         <dl className="checkin-counts">
@@ -312,73 +304,6 @@ export default function Controller() {
       </Section>
     </Container>
   )
-}
-
-/** Green, red, amber or grey card; each has its own icon and word, so the result doesn't rely on color. */
-function ResultCard({ result }: { result: CheckResult }) {
-  switch (result.kind) {
-    case 'allowed':
-      return (
-        <div className="checkin-result checkin-result--allowed">
-          <span className="checkin-result-icon"><i className="ti ti-check" aria-hidden="true" /></span>
-          <div className="checkin-result-text">
-            <p className="checkin-result-title">Lubatud</p>
-            <Text as="p" size="3" weight="medium" className="tabular">
-              Rida {rowLabel(result.ticket.row)}, koht {result.ticket.number} · märgitud kasutatuks{' '}
-              {formatTime(result.ticket.usedAt)}
-            </Text>
-            {/* Which event the ticket is for, so a ticket for another event stands out. */}
-            <Text as="p" size="2">{result.ticket.eventName} · {result.ticket.code}</Text>
-          </div>
-        </div>
-      )
-    case 'used':
-      return (
-        <div className="checkin-result checkin-result--used">
-          <span className="checkin-result-icon"><i className="ti ti-x" aria-hidden="true" /></span>
-          <div className="checkin-result-text">
-            <p className="checkin-result-title">Juba kasutatud</p>
-            {result.usedAt && (
-              <Text as="p" size="3" weight="medium" className="tabular">Kasutati {formatDateTime(result.usedAt)}</Text>
-            )}
-            <Text as="p" size="2">{result.code}</Text>
-          </div>
-        </div>
-      )
-    case 'cancelled':
-      return (
-        <div className="checkin-result checkin-result--cancelled">
-          <span className="checkin-result-icon"><i className="ti ti-x" aria-hidden="true" /></span>
-          <div className="checkin-result-text">
-            <p className="checkin-result-title">Üritus on tühistatud</p>
-            <Text as="p" size="3" weight="medium">Pilet ei kehti, raha on tagastatud.</Text>
-            <Text as="p" size="2">{result.code}</Text>
-          </div>
-        </div>
-      )
-    case 'unknown':
-      return (
-        <div className="checkin-result checkin-result--unknown">
-          <span className="checkin-result-icon"><i className="ti ti-question-mark" aria-hidden="true" /></span>
-          <div className="checkin-result-text">
-            <p className="checkin-result-title">Tundmatu pilet</p>
-            <Text as="p" size="2">{result.code}</Text>
-          </div>
-        </div>
-      )
-    case 'early':
-    case 'expired':
-      return (
-        <div className="checkin-result checkin-result--warning">
-          <span className="checkin-result-icon"><i className="ti ti-clock" aria-hidden="true" /></span>
-          <div className="checkin-result-text">
-            <p className="checkin-result-title">{result.kind === 'early' ? 'Liiga vara' : 'Pilet on aegunud'}</p>
-            <Text as="p" size="3" weight="medium" className="tabular">{result.message}</Text>
-            <Text as="p" size="2">{result.code}</Text>
-          </div>
-        </div>
-      )
-  }
 }
 
 /** html5-qrcode rejects with a DOMException or a plain string, depending on where it failed. */

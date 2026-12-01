@@ -287,6 +287,7 @@
 
 @media print {
   body:has(.ticket) .site-header,
+  body:has(.ticket) .site-footer,
   body:has(.ticket) [data-sonner-toaster],
   body:has(.ticket) .ticket-print-hidden {
     display: none !important;

@@ -9,7 +9,7 @@ interface EmptyStateProps {
   /** E.g. a button that leads somewhere useful. */
   action?: ReactNode
   /** One level below the heading the empty list sits under (default h2, under the page's h1). */
-  headingAs?: 'h2' | 'h3'
+  headingAs?: 'h2' | 'h3' | 'h4'
 }
 
 /** Centered picture, title and text for a list that has nothing in it yet. */
