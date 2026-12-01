@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Piletimyyk.Api.Data;
 using Piletimyyk.Api.Dtos;
 using Piletimyyk.Api.Models;
+using Piletimyyk.Api.Services.Email;
 using Piletimyyk.Api.WebSockets;
 
 namespace Piletimyyk.Api.Services;
@@ -22,13 +23,20 @@ public class PurchaseService : IPurchaseService
     private readonly ITicketCodeGenerator _codeGenerator;
     private readonly ISeatNotifier _notifier;
     private readonly EventClock _clock;
+    private readonly IEmailQueue _emailQueue;
 
-    public PurchaseService(AppDbContext db, ITicketCodeGenerator codeGenerator, ISeatNotifier notifier, EventClock clock)
+    public PurchaseService(
+        AppDbContext db,
+        ITicketCodeGenerator codeGenerator,
+        ISeatNotifier notifier,
+        EventClock clock,
+        IEmailQueue emailQueue)
     {
         _db = db;
         _codeGenerator = codeGenerator;
         _notifier = notifier;
         _clock = clock;
+        _emailQueue = emailQueue;
     }
 
     public async Task<ServiceResult<TicketDto>> PurchaseAsync(int reservationId, int userId)
@@ -96,6 +104,13 @@ public class PurchaseService : IPurchaseService
 
         // Only after the commit: a rolled-back sale must never mark the seat as sold.
         await _notifier.SeatSoldAsync(ticket.EventId, ticket.SeatId);
+
+        // In the background: the buyer doesn't wait for the SMTP server. The ticket is sold and in
+        // "Minu piletid" either way; a failed e-mail is only logged, and it can be sent again from the app.
+        var ticketId = ticket.Id;
+        _emailQueue.Enqueue(
+            $"ticket {ticketId} to user {userId}",
+            (services, ct) => services.GetRequiredService<ITicketEmailService>().SendTicketsAsync(userId, [ticketId], ct));
 
         var ev = reservation.Event;
         var seat = reservation.Seat;

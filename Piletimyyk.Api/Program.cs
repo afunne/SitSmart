@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Piletimyyk.Api.Data;
 using Piletimyyk.Api.Services;
+using Piletimyyk.Api.Services.Email;
 using Piletimyyk.Api.WebSockets;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -81,6 +82,17 @@ builder.Services.AddOptions<CheckInOptions>()
         "CheckIn:OpensMinutesBefore and CheckIn:ClosesHoursAfter can't be negative.")
     .ValidateOnStart();
 builder.Services.AddSingleton<EventClock>();
+
+builder.Services.AddOptions<EmailOptions>()
+    .Bind(builder.Configuration.GetSection(EmailOptions.SectionName))
+    .Validate(o => !o.Enabled || (o.Host.Length > 0 && o.Port > 0),
+        "Email:Host and Email:Port are required when Email:Enabled is true.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<ITicketEmailService, TicketEmailService>();
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
+builder.Services.AddHostedService<EmailQueueWorker>();
 
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();

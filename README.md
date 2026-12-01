@@ -155,7 +155,7 @@ flowchart LR
 
    API töötab aadressil http://localhost:5237 ja Swagger aadressil http://localhost:5237/swagger
    (arenduskeskkonnas). Esimesel käivitamisel luuakse andmebaas ja lisatakse näidisandmed: saal,
-   kaks üritust ja [testkasutajad](#testkasutajad).
+   neli saali, üritused müüdud kohtadega (sh üks täna ja üks homme) ja [testkasutajad](#testkasutajad).
 
 3. **Käivita Worker** teises terminalis, repo juurkaustast. Ühe korra määra Service-kasutaja parool:
 
@@ -185,6 +185,34 @@ flowchart LR
 **Visual Studio:** lahenduse menüüst _Configure Startup Projects_ → _Multiple startup projects_ ja
 pane nii `Piletimyyk.Api` kui ka `Piletimyyk.Worker` olekusse _Start_. Frontendi käivita ikka
 `npm run dev`-iga.
+
+### E-post
+
+Pärast ostu saadab API piletid koos QR-koodiga e-postiga (taustal, nii et ost ei oota e-posti
+järele ega ebaõnnestu selle pärast). Arenduses lähevad kõik kirjad testpostkasti
+[smtp4dev](https://github.com/rnwood/smtp4dev), päris aadressidele midagi ei saadeta:
+
+```bash
+dotnet tool install -g Rnwood.Smtp4dev
+smtp4dev --smtpport=2525
+```
+
+Kirjad on näha aadressil http://localhost:5000. Kui smtp4dev ei tööta, logib API vea ja ost
+toimib ikka.
+
+Seaded on `appsettings.json` jaotises `Email`: `Enabled` (vaikimisi `false`: kirju ei saadeta,
+ainult logitakse), `Host`, `Port`, `UseSsl`, `User`, `From` ja `SiteUrl` (saidi aadress logo
+jaoks). `appsettings.Development.json` suunab kirjad smtp4dev-i (`localhost:2525`, ilma TLS-ita).
+Parool ei ole kunagi seadete failis:
+
+```bash
+dotnet user-secrets set "Email:Password" "<parool>"
+```
+
+Serveris annab sama seaded keskkonnamuutujatena, nt `Email__Enabled=true Email__Host=...
+Email__Password=...`. Gmaili puhul on vaja **rakenduse parooli** (Google'i konto → Turvalisus →
+App passwords, kaheastmeline kinnitus peab olema sees): `smtp.gmail.com`, port `587`, `User` ja
+`From` on Gmaili aadress.
 
 ## <img src="https://api.iconify.design/lucide/users.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Testkasutajad
 
@@ -421,7 +449,7 @@ flowchart LR
 
    The API runs at http://localhost:5237, Swagger at http://localhost:5237/swagger (in the
    Development environment). On the first start it creates the database and adds sample data: a
-   hall, two events and the [test users](#test-users).
+   four halls, events with sold seats (one of them today, one tomorrow) and the [test users](#test-users).
 
 3. **Start the Worker** in a second terminal, from the repo root. Once, set the Service user's
    password:
@@ -452,6 +480,34 @@ flowchart LR
 **Visual Studio:** in the solution's _Configure Startup Projects_, choose _Multiple startup
 projects_ and set both `Piletimyyk.Api` and `Piletimyyk.Worker` to _Start_. Run the frontend with
 `npm run dev` as before.
+
+### E-mail
+
+After a purchase the API e-mails the tickets with their QR codes (in the background, so a purchase
+never waits for e-mail or fails because of it). In development every e-mail goes to the test
+mailbox [smtp4dev](https://github.com/rnwood/smtp4dev) and nothing reaches real addresses:
+
+```bash
+dotnet tool install -g Rnwood.Smtp4dev
+smtp4dev --smtpport=2525
+```
+
+The e-mails show up at http://localhost:5000. If smtp4dev isn't running, the API logs the error
+and the purchase still works.
+
+The settings are in the `Email` section of `appsettings.json`: `Enabled` (`false` by default:
+nothing is sent, only logged), `Host`, `Port`, `UseSsl`, `User`, `From` and `SiteUrl` (the site's
+address, for the logo). `appsettings.Development.json` points at smtp4dev (`localhost:2525`,
+no TLS). The password is never in a settings file:
+
+```bash
+dotnet user-secrets set "Email:Password" "<password>"
+```
+
+On the server, give the same settings as environment variables, e.g. `Email__Enabled=true
+Email__Host=... Email__Password=...`. Gmail needs an **app password** (Google account → Security →
+App passwords, with 2-step verification on): `smtp.gmail.com`, port `587`, and your Gmail address
+as both `User` and `From`.
 
 ## <img src="https://api.iconify.design/lucide/users.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Test users
 
