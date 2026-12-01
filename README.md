@@ -130,6 +130,10 @@ flowchart LR
 
 - [Disainijuhend](docs/design.md): värvid, kirjad, pikslikunst, komponendid ja reeglid
 
+<p>
+  <a href="https://github.com/afunne/SitSmart/raw/main/docs/design/SitSmart-UI.psd"><img src="https://img.shields.io/badge/Lae_alla_disainifail_(PSD,_16_MB)-E0457B?logo=adobephotoshop&logoColor=white" alt="Lae alla disainifail (PSD, 16 MB)"></a>
+</p>
+
 ## <img src="https://api.iconify.design/lucide/list-checks.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Nõuded
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
@@ -425,6 +429,10 @@ flowchart LR
 ## <img src="https://api.iconify.design/lucide/book-open.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Documentation
 
 - [Design guide](docs/design.md): colors, type, pixel art, components and rules
+
+<p>
+  <a href="https://github.com/afunne/SitSmart/raw/main/docs/design/SitSmart-UI.psd"><img src="https://img.shields.io/badge/Download_the_design_file_(PSD,_16_MB)-E0457B?logo=adobephotoshop&logoColor=white" alt="Download the design file (PSD, 16 MB)"></a>
+</p>
 
 ## <img src="https://api.iconify.design/lucide/list-checks.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Requirements
 
