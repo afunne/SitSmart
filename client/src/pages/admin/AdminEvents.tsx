@@ -21,9 +21,10 @@ import {
 } from '@radix-ui/themes'
 import { Link as RouterLink } from 'react-router'
 import { toast } from 'sonner'
+import { isCancelEventResult, isEvent, isEventStats, isHall, listOf } from '../../api/checks.ts'
 import { apiFetch } from '../../api/client.ts'
 import { errorMessage } from '../../api/errorMessage.ts'
-import type { CancelEventResultDto, CreateEventRequest, EventDto, EventStatsDto, HallDto } from '../../api/types.ts'
+import type { CreateEventRequest, EventDto, HallDto } from '../../api/types.ts'
 import ErrorCallout from '../../components/ErrorCallout.tsx'
 import { formatDateTime, formatPrice, formatTicketCount, fromDateTimeLocal, toDateTimeLocal } from '../../utils/format.ts'
 
@@ -45,13 +46,13 @@ export default function AdminEvents() {
 
   // The API decides the order (upcoming first), so reload the list after every change.
   const loadEvents = useCallback(async () => {
-    setEvents(await apiFetch<EventDto[]>('/api/events'))
+    setEvents(await apiFetch('/api/events', { check: listOf(isEvent) }))
     setLoadedAt(Date.now())
   }, [])
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([apiFetch<EventDto[]>('/api/events'), apiFetch<HallDto[]>('/api/halls')])
+    Promise.all([apiFetch('/api/events', { check: listOf(isEvent) }), apiFetch('/api/halls', { check: listOf(isHall) })])
       .then(([eventData, hallData]) => {
         if (cancelled) return
         setEvents(eventData)
@@ -214,7 +215,7 @@ function CancelEventDialog({ event, onCancelled }: CancelEventDialogProps) {
 
     const id = ++request.current
     setSold(undefined)
-    apiFetch<EventStatsDto>(`/api/events/${event.id}/stats`)
+    apiFetch(`/api/events/${event.id}/stats`, { check: isEventStats })
       .then(stats => { if (request.current === id) setSold(stats.sold) })
       // The question still makes sense without the number.
       .catch(() => { if (request.current === id) setSold(null) })
@@ -223,7 +224,7 @@ function CancelEventDialog({ event, onCancelled }: CancelEventDialogProps) {
   const handleCancel = async () => {
     setCancelling(true)
     try {
-      const result = await apiFetch<CancelEventResultDto>(`/api/events/${event.id}/cancel`, { method: 'POST' })
+      const result = await apiFetch(`/api/events/${event.id}/cancel`, { check: isCancelEventResult, method: 'POST' })
       setOpen(false)
       onCancelled(event.id)
       toast.success('Üritus tühistatud', {
@@ -285,7 +286,7 @@ function DeleteEventDialog({ event, onDeleted }: DeleteEventDialogProps) {
   const handleDelete = async () => {
     setDeleting(true)
     try {
-      await apiFetch<void>(`/api/events/${event.id}`, { method: 'DELETE' })
+      await apiFetch(`/api/events/${event.id}`, { method: 'DELETE' })
       setOpen(false)
       onDeleted(event.id)
       toast.success('Üritus kustutatud')
@@ -357,6 +358,14 @@ function EventForm({ event, halls, onSaved }: EventFormProps) {
       toast.error('Vali saal.')
       return
     }
+    // The input only has minutes. If the time wasn't touched, send the original value,
+    // so editing e.g. the description doesn't move the start by a few seconds (the API
+    // would then also require the time to be in the future again).
+    const startsAtUtc = event && startsAt === initialStartsAt ? event.startsAt : fromDateTimeLocal(startsAt)
+    if (startsAtUtc === null) {
+      toast.error('Sisesta kehtiv algusaeg.')
+      return
+    }
 
     setSaving(true)
     try {
@@ -364,15 +373,12 @@ function EventForm({ event, halls, onSaved }: EventFormProps) {
         name: name.trim(),
         description: description.trim(),
         imageUrl: imageUrl.trim() || null,
-        // The input only has minutes. If the time wasn't touched, send the original value,
-        // so editing e.g. the description doesn't move the start by a few seconds (the API
-        // would then also require the time to be in the future again).
-        startsAt: event && startsAt === initialStartsAt ? event.startsAt : fromDateTimeLocal(startsAt),
+        startsAt: startsAtUtc,
         hallId: Number(hallId),
         price: Number(price),
       }
 
-      await apiFetch<EventDto>(isEdit ? `/api/events/${event.id}` : '/api/events', {
+      await apiFetch(isEdit ? `/api/events/${event.id}` : '/api/events', {
         method: isEdit ? 'PUT' : 'POST',
         body,
       })

@@ -1,4 +1,5 @@
 import { clearSession, getSession } from '../auth/session.ts'
+import type { Check } from './checks.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -13,6 +14,14 @@ export class ApiError extends Error {
   }
 }
 
+/** A successful answer whose body isn't what it should be: not JSON, or it failed its check. */
+export class InvalidResponseError extends Error {
+  constructor(path: string) {
+    super(`Invalid response from ${path}`)
+    this.name = 'InvalidResponseError'
+  }
+}
+
 export interface ApiFetchOptions extends Omit<RequestInit, 'body'> {
   /** Sent as JSON. */
   body?: unknown
@@ -21,16 +30,30 @@ export interface ApiFetchOptions extends Omit<RequestInit, 'body'> {
 }
 
 /**
- * Calls the API and returns the parsed JSON response.
+ * Calls the API and returns the parsed JSON response, which must pass `check` (api/checks.ts);
+ * otherwise throws InvalidResponseError. Without `check` the body is ignored (e.g. 204).
  * Adds JSON headers and the saved Bearer token. Throws ApiError for non-2xx responses.
  * A 401 on a request that carried a token means the session is no longer valid:
  * the session is cleared and the browser goes to /login.
  */
-export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+export async function apiFetch<T>(path: string, options: ApiFetchOptions & { check: Check<T> }): Promise<T>
+export async function apiFetch(path: string, options?: ApiFetchOptions): Promise<void>
+export async function apiFetch<T>(
+  path: string,
+  { check, ...options }: ApiFetchOptions & { check?: Check<T> } = {},
+): Promise<T | void> {
   const response = await send(path, options, 'application/json')
-  if (response.status === 204) return undefined as T
+  if (!check) return
+
   const text = await response.text()
-  return (text ? JSON.parse(text) : undefined) as T
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw new InvalidResponseError(path)
+  }
+  if (!check(value)) throw new InvalidResponseError(path)
+  return value
 }
 
 /**
@@ -82,12 +105,16 @@ async function readError(response: Response): Promise<{ message: string; body?: 
   try {
     const text = await response.text()
     if (!text) return { message: fallback }
+    let body: unknown
     try {
-      const problem = JSON.parse(text) as { detail?: string; title?: string; message?: string }
-      return { message: problem.detail ?? problem.message ?? problem.title ?? fallback, body: problem }
+      body = JSON.parse(text)
     } catch {
-      return { message: text }
+      // An HTML page (e.g. from a proxy) is nothing to show to the user.
+      return { message: text.trimStart().startsWith('<') ? fallback : text }
     }
+    const problem = (body ?? {}) as { detail?: unknown; title?: unknown; message?: unknown }
+    const message = [problem.detail, problem.message, problem.title].find((m) => typeof m === 'string')
+    return { message: message ?? fallback, body }
   } catch {
     return { message: fallback }
   }

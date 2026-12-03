@@ -11,5 +11,5 @@ const IMAGES: Record<HallType, string> = {
 
 /** The default picture for a hall type; theatre when it is missing or unknown. */
 export function defaultEventImage(hallType?: HallType): string {
-  return (hallType && IMAGES[hallType]) || IMAGES.Theatre
+  return hallType && Object.hasOwn(IMAGES, hallType) ? IMAGES[hallType] : IMAGES.Theatre
 }

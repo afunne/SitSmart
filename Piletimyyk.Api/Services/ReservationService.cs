@@ -10,7 +10,7 @@ namespace Piletimyyk.Api.Services;
 public interface IReservationService
 {
     /* Holds a seat for the user for Reservations:HoldMinutes.
-       NotFound: event or seat doesn't exist. Validation: event has started, or the seat is
+       Forbidden: the user no longer exists. NotFound: event or seat doesn't exist. Validation: event has started, or the seat is
        in another hall. Conflict: the event is cancelled, the seat is sold or held, or the user
        is at the reservation limit. */
     Task<ServiceResult<ReservationDto>> ReserveAsync(int eventId, int seatId, int userId);
@@ -47,6 +47,13 @@ public class ReservationService : IReservationService
 
     public async Task<ServiceResult<ReservationDto>> ReserveAsync(int eventId, int seatId, int userId)
     {
+        // A token outlives its user, e.g. when sitsmart.db was recreated; the insert would then
+        // break the foreign key.
+        if (!await _db.Users.AnyAsync(u => u.Id == userId))
+        {
+            return ServiceResult<ReservationDto>.Forbidden("Kasutajat ei leitud. Logi uuesti sisse.");
+        }
+
         // Event and seat don't change during a purchase, so these checks can run
         // before the transaction.
         var ev = await _db.Events.AsNoTracking()

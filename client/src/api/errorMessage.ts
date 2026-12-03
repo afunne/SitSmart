@@ -1,11 +1,13 @@
-import { ApiError } from './client.ts'
+import { ApiError, InvalidResponseError } from './client.ts'
 
 /**
  * Estonian message to show (usually in a toast) for an error thrown by apiFetch.
  * 409 is a business rule (seat taken, event has tickets…), so the API's own message is shown.
- * Anything that isn't an ApiError means the request never got an answer.
+ * InvalidResponseError: the answer came, but its data is broken. Anything else means the request
+ * never got an answer.
  */
 export function errorMessage(err: unknown): string {
+  if (err instanceof InvalidResponseError) return 'Server saatis vigased andmed. Proovi hiljem uuesti.'
   if (!(err instanceof ApiError)) return 'Ühendus serveriga katkes'
 
   switch (err.status) {

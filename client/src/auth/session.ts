@@ -1,4 +1,5 @@
 // The saved login session in localStorage. Shared by the API client and AuthContext.
+import { isLoginResponse } from '../api/checks.ts'
 import type { LoginResponse } from '../api/types.ts'
 
 export type Session = LoginResponse
@@ -13,14 +14,14 @@ export function isExpired(session: Session): boolean {
   return Number.isNaN(expiresAt) || Date.now() >= expiresAt
 }
 
-/** Returns the saved session, or null if there is none or it has expired. */
+/** Returns the saved session, or null if there is none, it has expired or it isn't a valid one. */
 export function getSession(): Session | null {
   const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) return null
 
   try {
-    const session = JSON.parse(raw) as Session
-    if (!session.token || isExpired(session)) {
+    const session: unknown = JSON.parse(raw)
+    if (!isLoginResponse(session) || isExpired(session)) {
       clearSession()
       return null
     }

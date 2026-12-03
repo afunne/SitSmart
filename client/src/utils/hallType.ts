@@ -26,5 +26,6 @@ export const HALL_TYPES: HallType[] = ['Theatre', 'Cinema', 'Concert', 'StandUp'
 
 /** A hall without a type (or one this client doesn't know yet) is shown as a theatre, like the API's default. */
 export function hallTypeInfo(type: HallType | undefined): HallTypeInfo {
-  return (type && HALL_TYPE_INFO[type]) || HALL_TYPE_INFO.Theatre
+  // hasOwn: "constructor" is found on every object.
+  return type && Object.hasOwn(HALL_TYPE_INFO, type) ? HALL_TYPE_INFO[type] : HALL_TYPE_INFO.Theatre
 }

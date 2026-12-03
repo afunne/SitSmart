@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Container, Flex, Grid, Heading, Section, Skeleton, VisuallyHidden } from '@radix-ui/themes'
+import { isEvent, listOf } from '../api/checks.ts'
 import { apiFetch } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import type { EventDto, HallType } from '../api/types.ts'
@@ -84,7 +85,7 @@ export default function Events() {
 
   useEffect(() => {
     let cancelled = false
-    apiFetch<EventDto[]>('/api/events')
+    apiFetch('/api/events', { check: listOf(isEvent) })
       .then((data) => {
         if (cancelled) return
         // The API also returns past events (after the upcoming ones); those can't be booked.

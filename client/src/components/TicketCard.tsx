@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Badge, Button, Card, Flex, Skeleton, Spinner, VisuallyHidden } from '@radix-ui/themes'
 import { toast } from 'sonner'
+import { isTicketEmailSent } from '../api/checks.ts'
 import { apiFetch, apiFetchBlob } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
-import type { TicketDto, TicketEmailSentDto } from '../api/types.ts'
+import type { TicketDto } from '../api/types.ts'
 import { arrivalAdvice } from '../utils/entry.ts'
 import { formatDate, formatDateTime, formatPrice, rowLabel } from '../utils/format.ts'
 import '../styles/ticket.css'
@@ -23,6 +24,10 @@ function TicketQr({ code }: { code: string }) {
     apiFetchBlob(`/api/tickets/${encodeURIComponent(code)}/qr`, { signal: controller.signal })
       .then((blob) => {
         if (controller.signal.aborted) return // unmounted while the body was still loading
+        if (!blob.type.startsWith('image/')) {
+          setFailed(true)
+          return
+        }
         url = URL.createObjectURL(blob)
         setSrc(url)
       })
@@ -140,9 +145,9 @@ function EmailTicketButton({ ticket }: { ticket: TicketDto }) {
   const send = async () => {
     setSending(true)
     try {
-      const { email } = await apiFetch<TicketEmailSentDto>(
+      const { email } = await apiFetch(
         `/api/tickets/${encodeURIComponent(ticket.code)}/email`,
-        { method: 'POST' },
+        { check: isTicketEmailSent, method: 'POST' },
       )
       toast.success(`Pilet saadeti aadressile ${email}`)
     } catch (err) {

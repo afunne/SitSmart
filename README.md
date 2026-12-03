@@ -140,7 +140,8 @@ flowchart LR
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - [Node.js](https://nodejs.org/) LTS
-- [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) (testi `tests/double-sale.ps1` jaoks)
+- [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) ja [Pester](https://pester.dev/) 5 või uuem (`tests/*.Tests.ps1` jaoks):
+  `Install-Module Pester -MinimumVersion 5.0.0 -Scope CurrentUser -Force -SkipPublisherCheck`
 
 ## <img src="https://api.iconify.design/lucide/terminal.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Käivitamine
 
@@ -348,8 +349,16 @@ Server lisab ühenduse gruppi `event-{eventId}` ja saadab sinna iga kohamuutuse.
 
 - **`Piletimyyk.Api/Piletimyyk.Api.http`:** kõik otspunktid kõigi rollidega, iga päringu juures
   oodatud vastuse kood. Käivita Visual Studios või VS Code'is REST Client laiendiga.
-- **`pwsh tests/double-sale.ps1`:** kaks ostjat proovivad sama kohta korraga broneerida ja osta.
+- **`Invoke-Pester ./tests/double-sale.Tests.ps1`** (PowerShell 7): kaks ostjat proovivad sama kohta korraga broneerida ja osta.
   Oodatud tulemus: üks õnnestub, teine saab 409. Test ostab päriselt ühe pileti.
+
+Negatiivsed vastutestid saadavad vigaseid või vales vormingus andmeid ja õnnestuvad siis, kui rakendus
+need tagasi lükkab:
+
+- **`Invoke-Pester ./tests/http-negative.Tests.ps1`** (PowerShell 7): iga `Piletimyyk.Api.http` päringu kohta vähemalt üks vigane päring.
+  Test käivitab API ise, ajutise andmebaasiga. Uus päring `.http` failis vajab selles testis ka `Case` rida.
+- **`npm test`** (kaustas `client`): vormid, lehed ja API vastused vigaste andmetega.
+- **`Invoke-Pester ./tests/double-sale-negative.Tests.ps1`** (PowerShell 7): `double-sale.Tests.ps1` vastutest. API peab töötama; midagi ei osteta.
 
 ## <img src="https://api.iconify.design/lucide/folder-tree.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Projekti struktuur
 
@@ -360,7 +369,7 @@ SitSmart/
 ├── Piletimyyk.Worker/    taustateenus, mis vabastab aegunud broneeringud
 ├── client/               React + TypeScript + Vite
 ├── docs/                 disainijuhend
-└── tests/                double-sale.ps1
+└── tests/                http-negative.Tests.ps1, double-sale.Tests.ps1, double-sale-negative.Tests.ps1
 ```
 
 [^et-hoid]: Hoidmise aega saab muuta API seadega `Reservations:HoldMinutes` (vaikimisi 10).
@@ -486,7 +495,8 @@ flowchart LR
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - [Node.js](https://nodejs.org/) LTS
-- [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) (for the `tests/double-sale.ps1` test)
+- [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) and [Pester](https://pester.dev/) 5 or newer (for `tests/*.Tests.ps1`):
+  `Install-Module Pester -MinimumVersion 5.0.0 -Scope CurrentUser -Force -SkipPublisherCheck`
 
 ## <img src="https://api.iconify.design/lucide/terminal.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Running
 
@@ -694,8 +704,16 @@ The server adds the connection to the group `event-{eventId}` and sends every se
 
 - **`Piletimyyk.Api/Piletimyyk.Api.http`:** every endpoint with every role, each request with the
   status code it should get. Run it in Visual Studio, or in VS Code with the REST Client extension.
-- **`pwsh tests/double-sale.ps1`:** two buyers try to reserve and buy the same seat at the same
+- **`Invoke-Pester ./tests/double-sale.Tests.ps1`** (PowerShell 7): two buyers try to reserve and buy the same seat at the same
   moment. Expected: one succeeds, the other gets 409. The test really buys a ticket.
+
+The negative counter-tests send invalid data or data in the wrong format, and pass when the app
+rejects it:
+
+- **`Invoke-Pester ./tests/http-negative.Tests.ps1`** (PowerShell 7): at least one bad request for every request in `Piletimyyk.Api.http`.
+  It starts the API itself, with a temporary database. A new request in the `.http` file also needs a `Case` line in this test.
+- **`npm test`** (in `client`): forms, pages and API answers with invalid data.
+- **`Invoke-Pester ./tests/double-sale-negative.Tests.ps1`** (PowerShell 7): counter-test of `double-sale.Tests.ps1`. The API must be running; nothing is bought.
 
 ## <img src="https://api.iconify.design/lucide/folder-tree.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Project structure
 
@@ -706,7 +724,7 @@ SitSmart/
 ├── Piletimyyk.Worker/    background service that releases expired holds
 ├── client/               React + TypeScript + Vite
 ├── docs/                 design guide
-└── tests/                double-sale.ps1
+└── tests/                http-negative.Tests.ps1, double-sale.Tests.ps1, double-sale-negative.Tests.ps1
 ```
 
 [^en-hold]: The hold time is set with the API setting `Reservations:HoldMinutes` (10 by default).

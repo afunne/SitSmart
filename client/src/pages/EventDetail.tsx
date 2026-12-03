@@ -17,6 +17,7 @@ import {
 } from '@radix-ui/themes'
 import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { isEvent, isReservation, isSeatMap, isTicket, listOf } from '../api/checks.ts'
 import { ApiError, apiFetch } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import type {
@@ -26,7 +27,6 @@ import type {
   SeatDto,
   SeatMapDto,
   SeatState,
-  TicketDto,
 } from '../api/types.ts'
 import { useAuth } from '../auth/AuthContext.tsx'
 import ErrorCallout from '../components/ErrorCallout.tsx'
@@ -128,8 +128,8 @@ function useEventData(eventId: number) {
     if (!valid) return
     let cancelled = false
     Promise.all([
-      apiFetch<EventDto>(`/api/events/${eventId}`),
-      apiFetch<SeatMapDto>(`/api/events/${eventId}/seats`),
+      apiFetch(`/api/events/${eventId}`, { check: isEvent }),
+      apiFetch(`/api/events/${eventId}/seats`, { check: isSeatMap }),
     ])
       .then(([event, seatMap]) => { if (!cancelled) setData({ eventId, event, seatMap }) })
       .catch((err) => { if (!cancelled) setError({ eventId, message: errorMessage(err) }) })
@@ -161,8 +161,8 @@ function useEventData(eventId: number) {
    */
   const reload = useCallback(async () => {
     const [event, seatMap] = await Promise.all([
-      apiFetch<EventDto>(`/api/events/${eventId}`),
-      apiFetch<SeatMapDto>(`/api/events/${eventId}/seats`),
+      apiFetch(`/api/events/${eventId}`, { check: isEvent }),
+      apiFetch(`/api/events/${eventId}/seats`, { check: isSeatMap }),
     ])
     setData((prev) => (prev && prev.eventId === eventId ? { ...prev, event, seatMap } : prev))
     return event
@@ -195,13 +195,13 @@ export default function EventDetail() {
   const pending = useRef(new Set<number>())
 
   const loadReservations = useCallback(async () => {
-    setReservations(await apiFetch<ReservationDto[]>('/api/reservations/my'))
+    setReservations(await apiFetch('/api/reservations/my', { check: listOf(isReservation) }))
   }, [])
 
   useEffect(() => {
     if (!isBuyer) return
     let cancelled = false
-    apiFetch<ReservationDto[]>('/api/reservations/my')
+    apiFetch('/api/reservations/my', { check: listOf(isReservation) })
       .then((list) => { if (!cancelled) setReservations(list) })
       .catch((err) => { if (!cancelled) toast.error(errorMessage(err)) })
     return () => { cancelled = true }
@@ -267,7 +267,7 @@ export default function EventDetail() {
     let startsAt: string | null = null
     try {
       for (const reservation of selected) {
-        const ticket = await apiFetch<TicketDto>(`/api/reservations/${reservation.id}/purchase`, { method: 'POST' })
+        const ticket = await apiFetch(`/api/reservations/${reservation.id}/purchase`, { check: isTicket, method: 'POST' })
         bought++
         startsAt = ticket.startsAt
         updateSeat(reservation.seatId, 'Sold')
@@ -304,7 +304,8 @@ export default function EventDetail() {
 
     try {
       const body: CreateReservationRequest = { seatId: seat.seatId }
-      const reservation = await apiFetch<ReservationDto>(`/api/events/${eventId}/reservations`, {
+      const reservation = await apiFetch(`/api/events/${eventId}/reservations`, {
+        check: isReservation,
         method: 'POST',
         body,
       })
@@ -331,7 +332,7 @@ export default function EventDetail() {
     }
 
     try {
-      await apiFetch<void>(`/api/reservations/${reservation.id}`, { method: 'DELETE' })
+      await apiFetch(`/api/reservations/${reservation.id}`, { method: 'DELETE' })
       updateSeat(seatId, 'Free')
       setReservations((prev) => prev.filter((r) => r.id !== reservation.id))
     } catch (err) {

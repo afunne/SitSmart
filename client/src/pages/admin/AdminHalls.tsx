@@ -16,6 +16,7 @@ import {
   Tooltip,
 } from '@radix-ui/themes'
 import { toast } from 'sonner'
+import { isHall, listOf } from '../../api/checks.ts'
 import { apiFetch } from '../../api/client.ts'
 import { errorMessage } from '../../api/errorMessage.ts'
 import type { CreateHallRequest, HallDto, HallType, UpdateHallRequest } from '../../api/types.ts'
@@ -57,7 +58,7 @@ export default function AdminHalls() {
 
   useEffect(() => {
     let cancelled = false
-    apiFetch<HallDto[]>('/api/halls')
+    apiFetch('/api/halls', { check: listOf(isHall) })
       .then(data => { if (!cancelled) setHalls(data) })
       .catch(err => { if (!cancelled) setLoadError(errorMessage(err)) })
     return () => { cancelled = true }
@@ -153,7 +154,7 @@ function HallRow({ hall, onSaved, onDeleted }: HallRowProps) {
     setSaving(true)
     try {
       const body: UpdateHallRequest = { name: trimmed, type }
-      onSaved(await apiFetch<HallDto>(`/api/halls/${hall.id}`, { method: 'PUT', body }))
+      onSaved(await apiFetch(`/api/halls/${hall.id}`, { check: isHall, method: 'PUT', body }))
       setEditing(false)
       toast.success('Saal muudetud')
     } catch (err) {
@@ -246,7 +247,7 @@ function DeleteHallDialog({ hall, onDeleted }: DeleteHallDialogProps) {
   const handleDelete = async () => {
     setDeleting(true)
     try {
-      await apiFetch<void>(`/api/halls/${hall.id}`, { method: 'DELETE' })
+      await apiFetch(`/api/halls/${hall.id}`, { method: 'DELETE' })
       setOpen(false)
       onDeleted(hall.id)
       toast.success('Saal kustutatud')
@@ -318,7 +319,7 @@ function CreateHallDialog({ onCreated }: { onCreated: (hall: HallDto) => void })
         seatsPerRow: Number(seatsPerRow),
         type,
       }
-      onCreated(await apiFetch<HallDto>('/api/halls', { method: 'POST', body }))
+      onCreated(await apiFetch('/api/halls', { check: isHall, method: 'POST', body }))
       setOpen(false)
       toast.success('Saal lisatud')
     } catch (err) {

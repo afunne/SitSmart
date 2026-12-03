@@ -207,6 +207,11 @@ app.Map("/ws/seats", async (HttpContext context, SeatSocketManager sockets, IHos
     await sockets.HandleConnectionAsync(socket, stop.Token);
 });
 
+/* An unknown API address (e.g. /api/events/abc) is a 404, not the SPA page below with a 200.
+   Only GET and HEAD, like that page: a wrong method on a real address stays a 405. */
+app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound))
+    .WithMetadata(new HttpMethodMetadata([HttpMethods.Get, HttpMethods.Head]));
+
 // React Router deep links (e.g. /login) load the SPA from wwwroot/index.html.
 app.MapFallbackToFile("index.html");
 

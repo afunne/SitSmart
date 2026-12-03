@@ -145,9 +145,9 @@ public partial class AuthService : IAuthService
         return errors;
     }
 
-    /* Something@something.something, without spaces or a second @. Deliberately simple: the
-       only real proof that an address works is an e-mail arriving there. */
-    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+    /* Something@something.something, without spaces, control characters or a second @. Deliberately
+       simple: the only real proof that an address works is an e-mail arriving there. */
+    [GeneratedRegex(@"^[^@\s\p{Cc}]+@[^@\s\p{Cc}]+\.[^@\s\p{Cc}]+$")]
     private static partial Regex EmailPattern();
 
     private LoginResponse CreateLoginResponse(User user)

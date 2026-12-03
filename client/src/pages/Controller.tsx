@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { Button, Container, Heading, Section, TextField } from '@radix-ui/themes'
 import { toast } from 'sonner'
+import { isCheckInResult, isEvent, isEventStats, listOf } from '../api/checks.ts'
 import { ApiError, apiFetch } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
-import type { CheckInConflict, CheckInRejection, CheckInResultDto, EventDto, EventStatsDto } from '../api/types.ts'
+import type { CheckInConflict, CheckInRejection, EventDto, EventStatsDto } from '../api/types.ts'
 import CheckInResultCard, { type CheckResult } from '../components/CheckInResultCard.tsx'
 import { doorsOpenAt } from '../utils/entry.ts'
 import { formatTime, formatWeekdayDate } from '../utils/format.ts'
@@ -32,7 +33,7 @@ function useDoorEvents() {
 
   useEffect(() => {
     let cancelled = false
-    apiFetch<EventDto[]>('/api/events')
+    apiFetch('/api/events', { check: listOf(isEvent) })
       .then(list => {
         if (cancelled) return
         // Nobody comes to the door of a cancelled event.
@@ -72,7 +73,7 @@ export default function Controller() {
   useEffect(() => {
     if (eventId === null) return
     let cancelled = false
-    apiFetch<EventStatsDto>(`/api/events/${eventId}/stats`)
+    apiFetch(`/api/events/${eventId}/stats`, { check: isEventStats })
       .then(data => { if (!cancelled) setStats(data) })
       // The counters just show "–"; checking tickets works without them.
       .catch(() => { if (!cancelled) setStats(null) })
@@ -95,9 +96,9 @@ export default function Controller() {
     busyRef.current = true
     setChecking(true)
     try {
-      const ticket = await apiFetch<CheckInResultDto>(
+      const ticket = await apiFetch(
         `/api/tickets/${encodeURIComponent(normalized)}/check-in`,
-        { method: 'POST' },
+        { check: isCheckInResult, method: 'POST' },
       )
       setResult({ kind: 'allowed', ticket })
       setStatsVersion(v => v + 1)

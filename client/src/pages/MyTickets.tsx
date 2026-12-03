@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Box, Button, Container, Grid, Heading, Section, Tabs, VisuallyHidden } from '@radix-ui/themes'
 import { Link as RouterLink } from 'react-router'
+import { isTicket, listOf } from '../api/checks.ts'
 import { apiFetch } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import type { TicketDto, TicketStatus } from '../api/types.ts'
@@ -29,7 +30,7 @@ export default function MyTickets() {
 
   useEffect(() => {
     let cancelled = false
-    apiFetch<TicketDto[]>('/api/tickets/my')
+    apiFetch('/api/tickets/my', { check: listOf(isTicket) })
       .then((data) => { if (!cancelled) setTickets(data) })
       .catch((err) => { if (!cancelled) setError(errorMessage(err)) })
     return () => { cancelled = true }

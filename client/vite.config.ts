@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 // ASP.NET API from Piletimyyk.Api/Properties/launchSettings.json ("http" profile).
 const apiUrl = 'http://localhost:5237'
@@ -12,6 +12,10 @@ export default defineConfig({
       '/api': apiUrl,
       '/ws': { target: apiUrl, ws: true },
     },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/tests/setup.ts',
   },
   build: {
     // ASP.NET serves the built app from wwwroot (UseDefaultFiles + UseStaticFiles).

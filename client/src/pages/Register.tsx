@@ -17,7 +17,7 @@ type FieldErrors = Partial<Record<Field, string>>
 const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 128
 const MAX_EMAIL_LENGTH = 256
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const EMAIL_PATTERN = /^[^@\s\p{Cc}]+@[^@\s\p{Cc}]+\.[^@\s\p{Cc}]+$/u
 
 const FIELD_ORDER: Field[] = ['email', 'password', 'confirmPassword']
 
@@ -37,6 +37,12 @@ function validate({ email, password, confirmPassword }: RegisterRequest): FieldE
   if (confirmPassword !== password) errors.confirmPassword = 'Paroolid ei kattu.'
 
   return errors
+}
+
+/** The messages of a 400 that belong to a field of this form; anything else in "errors" is left out. */
+function readServerErrors(body: unknown): FieldErrors {
+  const errors = (body as RegisterValidationProblem | null | undefined)?.errors ?? {}
+  return Object.fromEntries(FIELD_ORDER.filter((name) => typeof errors[name] === 'string').map((name) => [name, errors[name]]))
 }
 
 export default function Register() {
@@ -87,8 +93,8 @@ export default function Register() {
       if (err instanceof ApiError && err.status === 409) {
         showFieldErrors({ email: err.message })
       } else if (err instanceof ApiError && err.status === 400) {
-        const serverErrors = (err.body as RegisterValidationProblem | undefined)?.errors
-        if (serverErrors && Object.keys(serverErrors).length > 0) showFieldErrors(serverErrors)
+        const serverErrors = readServerErrors(err.body)
+        if (Object.keys(serverErrors).length > 0) showFieldErrors(serverErrors)
         else setError(errorMessage(err))
       } else {
         setError(errorMessage(err))

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { isLoginResponse } from '../api/checks.ts'
 import { apiFetch } from '../api/client.ts'
-import type { LoginRequest, LoginResponse, RegisterRequest, Role } from '../api/types.ts'
+import type { LoginRequest, RegisterRequest, Role } from '../api/types.ts'
 import { clearSession, getSession, saveSession, SESSION_CHANGE_EVENT, type Session } from './session.ts'
 
 export interface AuthUser {
@@ -47,13 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const body: LoginRequest = { email, password }
-    const response = await apiFetch<LoginResponse>('/api/auth/login', { method: 'POST', body, anonymous: true })
+    const response = await apiFetch('/api/auth/login', { check: isLoginResponse, method: 'POST', body, anonymous: true })
     saveSession(response)
     return { email: response.email, role: response.role }
   }, [])
 
   const register = useCallback(async (request: RegisterRequest) => {
-    const response = await apiFetch<LoginResponse>('/api/auth/register', { method: 'POST', body: request, anonymous: true })
+    const response = await apiFetch('/api/auth/register', { check: isLoginResponse, method: 'POST', body: request, anonymous: true })
     saveSession(response)
     return { email: response.email, role: response.role }
   }, [])

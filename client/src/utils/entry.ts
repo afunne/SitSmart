@@ -8,8 +8,10 @@ export const DOORS_OPEN_MINUTES_BEFORE = 60
 /** How early buyers are asked to come. */
 export const ARRIVE_MINUTES_BEFORE = 15
 
+/** '' when iso isn't a date; formatTime shows that as a dash. */
 function minutesBefore(iso: string, minutes: number): string {
-  return new Date(Date.parse(iso) - minutes * 60_000).toISOString()
+  const start = Date.parse(iso)
+  return Number.isNaN(start) ? '' : new Date(start - minutes * 60_000).toISOString()
 }
 
 /** When the doors open for an event starting at startsAt (ISO). */

@@ -15,6 +15,7 @@ import {
   Text,
   VisuallyHidden,
 } from '@radix-ui/themes'
+import { isEvent, isEventStats, listOf } from '../../api/checks.ts'
 import { apiFetch } from '../../api/client.ts'
 import { errorMessage } from '../../api/errorMessage.ts'
 import type { EventDto, EventStatsDto } from '../../api/types.ts'
@@ -39,7 +40,7 @@ export default function AdminStats() {
 
   useEffect(() => {
     let cancelled = false
-    apiFetch<EventStatsDto[]>('/api/events/stats')
+    apiFetch('/api/events/stats', { check: listOf(isEventStats) })
       .then(data => { if (!cancelled) setStats(data) })
       .catch(err => { if (!cancelled) setLoadError(errorMessage(err)) })
     return () => { cancelled = true }
@@ -47,7 +48,7 @@ export default function AdminStats() {
 
   useEffect(() => {
     let cancelled = false
-    apiFetch<EventDto[]>('/api/events')
+    apiFetch('/api/events', { check: listOf(isEvent) })
       .then(list => { if (!cancelled) setEventsById(new Map(list.map(e => [e.id, e]))) })
       // Only the date and hall line is missing then; the figures are all there.
       .catch(() => {})
@@ -312,7 +313,7 @@ function EventStatsCard({ eventId, onLoaded }: EventStatsCardProps) {
 
   useEffect(() => {
     let cancelled = false
-    apiFetch<EventStatsDto>(`/api/events/${eventId}/stats`)
+    apiFetch(`/api/events/${eventId}/stats`, { check: isEventStats })
       .then(data => {
         if (cancelled) return
         setStats(data)

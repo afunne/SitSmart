@@ -22,6 +22,10 @@ public class EventService : IEventService
     public const int MaxImageUrlLength = 500;
     public const decimal MaxPrice = 99_999_999.99m; // decimal(10,2)
 
+    /* DateTime ends with the year 9999, and EventClock adds hours to the start: a start on the last
+       day overflowed there, after the ticket was already sold. */
+    private static readonly DateTime StartsAtLimit = new(9999, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
     private readonly AppDbContext _db;
 
     public EventService(AppDbContext db)
@@ -220,6 +224,10 @@ public class EventService : IEventService
         if (requireFutureStart && startsAtUtc <= DateTime.UtcNow)
         {
             errors.Add("Algusaeg peab olema tulevikus.");
+        }
+        else if (startsAtUtc >= StartsAtLimit)
+        {
+            errors.Add("Algusaeg on liiga kauges tulevikus.");
         }
 
         if (price < 0)
