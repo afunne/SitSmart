@@ -175,7 +175,29 @@ export interface TicketEmailSentDto {
   email: string
 }
 
-// ---- Check-in (Dtos/CheckInResultDto.cs) ----
+// ---- Check-in (Dtos/TicketCheckDto.cs, Dtos/CheckInResultDto.cs) ----
+
+/** What the door would say about a ticket; the first that applies, in this order. */
+export type TicketCheckResult = 'Cancelled' | 'AlreadyUsed' | 'TooEarly' | 'Expired' | 'CanEnter'
+
+/**
+ * 200 from GET /api/tickets/{code}/check: the ticket is NOT marked as used (404 for an unknown
+ * code). message is the same text POST check-in gives for that result. usedAt only with
+ * AlreadyUsed, validFrom (doors open) only with TooEarly.
+ */
+export interface TicketCheckDto {
+  code: string
+  eventName: string
+  hallName: string
+  startsAt: IsoDateTime
+  row: number
+  number: number
+  buyerEmail: string
+  result: TicketCheckResult
+  message: string
+  usedAt: IsoDateTime | null
+  validFrom: IsoDateTime | null
+}
 
 /** 200 from POST /api/tickets/{code}/check-in. usedAt: the moment it was just checked in. */
 export interface CheckInResultDto {

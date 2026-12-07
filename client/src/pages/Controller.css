@@ -128,6 +128,18 @@
   text-transform: uppercase;
 }
 
+/* ---- "Luba sisse" / "Tühista" under a looked-up ticket ---- */
+
+/* "Luba sisse" takes the room; "Tühista" only what it needs. */
+.checkin-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.checkin-admit {
+  flex: 1;
+}
+
 /* ---- Counters ---- */
 
 .checkin-counts {
@@ -165,6 +177,15 @@
 
 @media (max-width: 767px) {
   .checkin-camera .rt-Button {
+    width: 100%;
+  }
+
+  /* One under the other, both full width, "Luba sisse" on top. */
+  .checkin-actions {
+    flex-direction: column;
+  }
+
+  .checkin-actions .rt-Button {
     width: 100%;
   }
 

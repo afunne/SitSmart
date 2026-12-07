@@ -3,7 +3,14 @@ import { Button, Container, Heading, Section, TextField } from '@radix-ui/themes
 import { toast } from 'sonner'
 import { ApiError, apiFetch } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
-import type { CheckInConflict, CheckInRejection, CheckInResultDto, EventDto, EventStatsDto } from '../api/types.ts'
+import type {
+  CheckInConflict,
+  CheckInRejection,
+  CheckInResultDto,
+  EventDto,
+  EventStatsDto,
+  TicketCheckDto,
+} from '../api/types.ts'
 import CheckInResultCard, { type CheckResult } from '../components/CheckInResultCard.tsx'
 import { doorsOpenAt } from '../utils/entry.ts'
 import { formatTime, formatWeekdayDate } from '../utils/format.ts'
@@ -50,11 +57,20 @@ function useDoorEvents() {
   return doorEvents
 }
 
+/**
+ * Two steps at the door: a scanned or typed code is looked up first (GET check, nothing is
+ * marked) and shown as a preview; only "Luba sisse" on a valid ticket checks it in (POST).
+ */
 export default function Controller() {
   const [code, setCode] = useState('')
   const [checking, setChecking] = useState(false)
+  const [admitting, setAdmitting] = useState(false)
   const [result, setResult] = useState<CheckResult | null>(null)
+  /* True while a looked-up ticket waits for "Luba sisse" or "Tühista". The camera ignores codes
+     meanwhile, so the QR still in front of it isn't read again. */
+  const [previewOpen, setPreviewOpen] = useState(false)
   const [scanning, setScanning] = useState(false)
+  const canEnter = previewOpen && result?.kind === 'preview' && result.ticket.result === 'CanEnter'
 
   // ---- The event at the door and its counters ----
 
@@ -66,7 +82,7 @@ export default function Controller() {
   const [stats, setStats] = useState<EventStatsDto | null>(null)
   // Bumped after each allowed check-in, so "sees" and "ootel" are fetched again.
   const [statsVersion, setStatsVersion] = useState(0)
-  // 404 and 409 answers on this page since it was opened.
+  // Tickets turned away on this page since it was opened: unknown, already used or cancelled.
   const [rejected, setRejected] = useState(0)
 
   useEffect(() => {
@@ -83,11 +99,20 @@ export default function Controller() {
   const eventStats = stats?.eventId === eventId ? stats : null
 
   const inputRef = useRef<HTMLInputElement>(null)
-  // Refs: read synchronously by check() and the scanner callback, between renders.
+  const admitRef = useRef<HTMLButtonElement>(null)
+  // Refs: read synchronously by check(), admit() and the scanner callback, between renders.
   const busyRef = useRef(false)
   const scanningRef = useRef(false)
   const lastScanRef = useRef<{ code: string; at: number } | null>(null)
 
+  /* Ready for the next ticket. Not while the camera is on: on a phone, focusing the field would
+     open the keyboard over the camera view. */
+  const focusCodeField = () => {
+    if (!scanningRef.current) inputRef.current?.focus()
+  }
+
+  /* Step 1: look the ticket up (GET check) without using it, and show it. Every answer but an
+     error opens the preview, which waits for "Luba sisse" (CanEnter only) or "Tühista". */
   const check = async (rawCode: string) => {
     const normalized = rawCode.trim().toUpperCase()
     if (!normalized || busyRef.current) return
@@ -95,46 +120,124 @@ export default function Controller() {
     busyRef.current = true
     setChecking(true)
     try {
-      const ticket = await apiFetch<CheckInResultDto>(
-        `/api/tickets/${encodeURIComponent(normalized)}/check-in`,
-        { method: 'POST' },
-      )
-      setResult({ kind: 'allowed', ticket })
-      setStatsVersion(v => v + 1)
+      const ticket = await apiFetch<TicketCheckDto>(`/api/tickets/${encodeURIComponent(normalized)}/check`)
+      setResult({ kind: 'preview', ticket })
+      setPreviewOpen(true)
+      // Too early or expired isn't counted: the ticket is fine, it's just not its time.
+      if (ticket.result === 'AlreadyUsed' || ticket.result === 'Cancelled') setRejected(n => n + 1)
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        const conflict = err.body as CheckInConflict | undefined
-        setResult(conflict?.reason === 'Cancelled'
-          ? { kind: 'cancelled', code: normalized }
-          : { kind: 'used', code: normalized, usedAt: conflict?.usedAt })
-        setRejected(n => n + 1)
-      } else if (err instanceof ApiError && err.status === 404) {
+      if (err instanceof ApiError && err.status === 404) {
         setResult({ kind: 'unknown', code: normalized })
+        setPreviewOpen(true)
         setRejected(n => n + 1)
-      } else if (err instanceof ApiError && err.status === 422) {
-        // Not counted as rejected: the ticket is fine, it's just not its time (the buyer may come back).
-        const reason = (err.body as CheckInRejection | undefined)?.reason
-        setResult({ kind: reason === 'Expired' ? 'expired' : 'early', code: normalized, message: err.message })
       } else {
         setResult(null)
+        setPreviewOpen(false)
         toast.error(errorMessage(err))
       }
     } finally {
       busyRef.current = false
       setChecking(false)
-      // Ready for the next ticket. Not while the camera is on: on a phone, focusing the field
-      // would open the keyboard over the camera view.
       setCode('')
-      if (!scanningRef.current) inputRef.current?.focus()
+      // A valid ticket moves the focus to "Luba sisse" instead (the effect below).
+      focusCodeField()
     }
   }
+
+  /* The preview is closed: the camera may read codes again. The QR that was just handled is
+     probably still in front of it, so it is ignored for another SAME_CODE_PAUSE_MS from now. */
+  const closePreview = () => {
+    setPreviewOpen(false)
+    const last = lastScanRef.current
+    if (last) lastScanRef.current = { code: last.code, at: Date.now() }
+    focusCodeField()
+  }
+
+  // Step 2, only for a CanEnter preview: check the ticket in (POST) and show how that went.
+  const admit = async () => {
+    if (!canEnter || result?.kind !== 'preview' || busyRef.current) return
+    const ticketCode = result.ticket.code
+
+    busyRef.current = true
+    setAdmitting(true)
+    try {
+      const ticket = await apiFetch<CheckInResultDto>(
+        `/api/tickets/${encodeURIComponent(ticketCode)}/check-in`,
+        { method: 'POST' },
+      )
+      setResult({ kind: 'allowed', ticket })
+      setStatsVersion(v => v + 1)
+      closePreview()
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        // Another controller let them in after the look-up (or the event was cancelled meanwhile).
+        const conflict = err.body as CheckInConflict | undefined
+        setResult(conflict?.reason === 'Cancelled'
+          ? { kind: 'cancelled', code: ticketCode }
+          : { kind: 'used', code: ticketCode, usedAt: conflict?.usedAt })
+        setRejected(n => n + 1)
+        // Someone else's check-in changed "sees" and "ootel".
+        setStatsVersion(v => v + 1)
+        closePreview()
+      } else if (err instanceof ApiError && err.status === 404) {
+        setResult({ kind: 'unknown', code: ticketCode })
+        setRejected(n => n + 1)
+        closePreview()
+      } else if (err instanceof ApiError && err.status === 422) {
+        // The entry window closed between the look-up and the click.
+        const reason = (err.body as CheckInRejection | undefined)?.reason
+        setResult({ kind: reason === 'Expired' ? 'expired' : 'early', code: ticketCode, message: err.message })
+        closePreview()
+      } else {
+        // The preview stays, so "Luba sisse" can be tried again.
+        toast.error(errorMessage(err))
+      }
+    } finally {
+      busyRef.current = false
+      setAdmitting(false)
+    }
+  }
+
+  // "Tühista": the card goes away and the camera reads codes again.
+  const cancel = () => {
+    if (busyRef.current) return
+    setResult(null)
+    closePreview()
+  }
+
+  // Each new valid ticket moves the focus to "Luba sisse", so Enter lets them in.
+  useEffect(() => {
+    if (canEnter) admitRef.current?.focus()
+  }, [canEnter, result])
+
+  /* While a preview is open: Esc = "Tühista", Enter = "Luba sisse". Enter on a control does that
+     control's own thing (a focused button is clicked; the code field submits its form). */
+  const onPreviewKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      cancel()
+    } else if (e.key === 'Enter' && canEnter) {
+      const target = e.target as HTMLElement | null
+      if (target?.closest('button, a, input, select, textarea')) return
+      e.preventDefault()
+      void admit()
+    }
+  })
+
+  useEffect(() => {
+    if (!previewOpen) return
+    const handler = (e: KeyboardEvent) => onPreviewKey(e)
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [previewOpen])
 
   // Called from the scanner, which keeps the callback it was started with.
   const onScan = useEffectEvent((text: string) => {
     const scanned = text.trim().toUpperCase()
     const last = lastScanRef.current
     const now = Date.now()
-    if (busyRef.current || (last && last.code === scanned && now - last.at < SAME_CODE_PAUSE_MS)) return
+    if (busyRef.current || previewOpen) return
+    if (last && last.code === scanned && now - last.at < SAME_CODE_PAUSE_MS) return
     lastScanRef.current = { code: scanned, at: now }
     void check(scanned)
   })
@@ -195,10 +298,15 @@ export default function Controller() {
     setScanning(true)
   }
 
+  // A typed code is looked up (a new one replaces an open preview); Enter in the empty field is "Luba sisse".
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (!code.trim()) {
-      inputRef.current?.focus()
+      if (canEnter) {
+        void admit()
+      } else {
+        inputRef.current?.focus()
+      }
       return
     }
     void check(code)
@@ -282,10 +390,41 @@ export default function Controller() {
           <Button type="submit" size="3" loading={checking}>Kontrolli</Button>
         </form>
 
-        {/* Always rendered, so screen readers announce each new result in it. */}
+        {/* Always rendered, so screen readers announce each new result in it. The buttons stay
+            outside it: only the card is read out. */}
         <div role="status" aria-live="polite" aria-atomic="true">
           {result && <CheckInResultCard result={result} />}
         </div>
+
+        {previewOpen && (
+          <div className="checkin-actions">
+            {canEnter && (
+              <Button
+                ref={admitRef}
+                type="button"
+                size="4"
+                color="green"
+                className="checkin-admit"
+                loading={admitting}
+                onClick={() => void admit()}
+              >
+                <i className="ti ti-door-enter" aria-hidden="true" />
+                Luba sisse
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="4"
+              variant="soft"
+              color="gray"
+              disabled={admitting}
+              aria-keyshortcuts="Escape"
+              onClick={cancel}
+            >
+              Tühista
+            </Button>
+          </div>
+        )}
 
         <dl className="checkin-counts">
           <div className="checkin-count">
