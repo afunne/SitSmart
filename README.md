@@ -195,7 +195,8 @@ pane nii `Piletimyyk.Api` kui ka `Piletimyyk.Worker` olekusse _Start_. Frontendi
 ### E-post
 
 Pärast ostu saadab API piletid koos QR-koodiga e-postiga (taustal, nii et ost ei oota e-posti
-järele ega ebaõnnestu selle pärast). Arenduses lähevad kõik kirjad testpostkasti
+järele ega ebaõnnestu selle pärast). Kui pilet uksel kasutatakse, saab ostja kirja „Tere tulemast”
+(samuti taustal: ebaõnnestunud kiri ei mõjuta sissepääsu). Arenduses lähevad kõik kirjad testpostkasti
 [smtp4dev](https://github.com/rnwood/smtp4dev), päris aadressidele midagi ei saadeta:
 
 ```bash
@@ -543,7 +544,9 @@ projects_ and set both `Piletimyyk.Api` and `Piletimyyk.Worker` to _Start_. Run 
 ### E-mail
 
 After a purchase the API e-mails the tickets with their QR codes (in the background, so a purchase
-never waits for e-mail or fails because of it). In development every e-mail goes to the test
+never waits for e-mail or fails because of it). When a ticket is checked in at the door, the buyer
+gets a "Tere tulemast" e-mail (also in the background: a failed e-mail doesn't affect the check-in).
+In development every e-mail goes to the test
 mailbox [smtp4dev](https://github.com/rnwood/smtp4dev) and nothing reaches real addresses:
 
 ```bash

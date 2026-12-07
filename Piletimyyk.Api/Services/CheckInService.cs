@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Piletimyyk.Api.Data;
 using Piletimyyk.Api.Dtos;
 using Piletimyyk.Api.Models;
+using Piletimyyk.Api.Services.Email;
 
 namespace Piletimyyk.Api.Services;
 
@@ -13,7 +14,8 @@ public interface ICheckInService
        TooEarly, Expired or CanEnter, with the message and fields CheckInAsync would give). */
     Task<ServiceResult<TicketCheckDto>> CheckAsync(string code);
 
-    /* Marks the ticket as used. NotFound: no such ticket. Conflict: the event was cancelled
+    /* Marks the ticket as used and queues the "Tere tulemast" e-mail to the buyer (a failed e-mail
+       doesn't change the result). NotFound: no such ticket. Conflict: the event was cancelled
        (ErrorData["reason"] = "Cancelled"), or the ticket was already used (the message includes
        when, and ErrorData["usedAt"] has the UTC time).
        Unprocessable: now is outside the entry window (doors open CheckIn:OpensMinutesBefore
@@ -26,11 +28,13 @@ public class CheckInService : ICheckInService
 {
     private readonly AppDbContext _db;
     private readonly EventClock _clock;
+    private readonly IEmailQueue _emailQueue;
 
-    public CheckInService(AppDbContext db, EventClock clock)
+    public CheckInService(AppDbContext db, EventClock clock, IEmailQueue emailQueue)
     {
         _db = db;
         _clock = clock;
+        _emailQueue = emailQueue;
     }
 
     public async Task<ServiceResult<TicketCheckDto>> CheckAsync(string code)
@@ -89,6 +93,13 @@ public class CheckInService : ICheckInService
                 .SingleAsync();
             return AlreadyUsed(AsUtc(usedAt!.Value));
         }
+
+        // "Tere tulemast" to the buyer, in the background: the door never waits for the SMTP
+        // server, and a failed e-mail is only logged by the queue; the check-in stands either way.
+        var ticketCode = check.Code;
+        _emailQueue.Enqueue(
+            $"check-in e-mail for ticket {ticketCode}",
+            (services, ct) => services.GetRequiredService<ITicketEmailService>().SendCheckInAsync(ticketCode, ct));
 
         return ServiceResult<CheckInResultDto>.Ok(
             new CheckInResultDto(check.Code, check.EventName, check.Row, check.Number, now));

@@ -22,10 +22,16 @@ public interface ITicketEmailService
        TooManyRequests: it was sent less than a minute ago (ErrorData["retryAfterSeconds"]).
        Unavailable: e-mail is off, or the SMTP server failed (logged; the minute is then given back). */
     Task<ServiceResult<TicketEmailSentDto>> ResendAsync(string code, int userId, CancellationToken cancellationToken = default);
+
+    /* "Tere tulemast": tells the buyer their ticket was just used at the door, with the time
+       (venue time) and seat. No QR code: the ticket can't be used again. Nothing is sent if there
+       is no such ticket or it hasn't been used. Throws when the SMTP server fails. */
+    Task SendCheckInAsync(string code, CancellationToken cancellationToken = default);
 }
 
 /* The ticket e-mail (EmailLayout's frame): one Light Ruby framed block per ticket with the event,
-   time (venue time), seat, price, arrival advice and the same QR code as in the app.
+   time (venue time), seat, price, arrival advice and the same QR code as in the app. Also the
+   "Tere tulemast" e-mail after check-in, in the same frame without the QR code.
    No login links or tokens: the QR code and the ticket code are all the buyer needs at the door. */
 public class TicketEmailService : ITicketEmailService
 {
@@ -140,6 +146,66 @@ public class TicketEmailService : ITicketEmailService
             _logger.LogError(ex, "Ticket e-mail for ticket {TicketId} could not be resent", ticket.Id);
             return ServiceResult<TicketEmailSentDto>.Unavailable("E-kirja ei õnnestunud saata. Proovi hiljem uuesti.");
         }
+    }
+
+    public async Task SendCheckInAsync(string code, CancellationToken cancellationToken = default)
+    {
+        var normalized = code.Trim().ToUpperInvariant();
+
+        var ticket = await _db.Tickets.AsNoTracking()
+            .Where(t => t.Code == normalized && t.UsedAt != null)
+            .Select(t => new
+            {
+                t.Code, EventName = t.Event.Name, t.Event.StartTime, HallName = t.Event.Hall.Name,
+                t.Seat.Row, t.Seat.Number, t.UsedAt, t.User.Email
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (ticket is null)
+        {
+            return;
+        }
+
+        var start = _clock.ToLocal(ticket.StartTime);
+        var usedAt = _clock.ToLocal(ticket.UsedAt!.Value);
+        var message = $"Sinu pilet on kasutatud {Time(usedAt)} (Tallinn). Rida {RowLabel(ticket.Row)}, koht {ticket.Number}. Head õhtut!";
+        var when = $"{LongDate(start)} · kell {Time(start)}";
+        const string heading = "Tere tulemast!";
+
+        // The ticket e-mail's block without the QR code and the arrival advice.
+        var body = $"""
+            {FramedBlockStart}
+            <tr>
+            <td style="padding:20px;vertical-align:top;">
+            <h2 style="margin:0 0 6px;font-size:20px;line-height:1.3;color:{Ink};">{Encode(ticket.EventName)}</h2>
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.5;color:{Royal};">{Encode(when)}</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.4;color:{Ink};">
+            {DetailRow("Saal", ticket.HallName)}
+            {DetailRow("Rida", RowLabel(ticket.Row))}
+            {DetailRow("Koht", ticket.Number.ToString(CultureInfo.InvariantCulture))}
+            {DetailRow("Pilet", ticket.Code)}
+            </table>
+            </td>
+            </tr>
+            </table>
+            """;
+
+        var html = Page(_emailOptions.SiteUrl, heading, message, body);
+
+        var text = new StringBuilder();
+        text.AppendLine(heading);
+        text.AppendLine(message);
+        text.AppendLine();
+        text.AppendLine(ticket.EventName);
+        text.AppendLine(when);
+        text.AppendLine($"Saal: {ticket.HallName}");
+        text.AppendLine($"Piletikood: {ticket.Code}");
+        text.AppendLine();
+        text.AppendLine("SitSmart");
+
+        await _sender.SendAsync(
+            new EmailMessage(ticket.Email, $"Tere tulemast: {ticket.EventName}", html, text.ToString()),
+            cancellationToken);
     }
 
     private record TicketInfo(
