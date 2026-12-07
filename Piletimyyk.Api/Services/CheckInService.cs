@@ -8,6 +8,11 @@ namespace Piletimyyk.Api.Services;
 
 public interface ICheckInService
 {
+    /* What the door would say about the ticket right now, without marking it used. NotFound: no
+       such ticket. Any existing ticket is Ok, whatever its result (Cancelled, AlreadyUsed,
+       TooEarly, Expired or CanEnter, with the message and fields CheckInAsync would give). */
+    Task<ServiceResult<TicketCheckDto>> CheckAsync(string code);
+
     /* Marks the ticket as used. NotFound: no such ticket. Conflict: the event was cancelled
        (ErrorData["reason"] = "Cancelled"), or the ticket was already used (the message includes
        when, and ErrorData["usedAt"] has the UTC time).
@@ -28,53 +33,48 @@ public class CheckInService : ICheckInService
         _clock = clock;
     }
 
+    public async Task<ServiceResult<TicketCheckDto>> CheckAsync(string code)
+    {
+        var check = await EvaluateAsync(Normalize(code), DateTime.UtcNow);
+        return check is null
+            ? ServiceResult<TicketCheckDto>.NotFound(NotFoundMessage)
+            : ServiceResult<TicketCheckDto>.Ok(check);
+    }
+
     public async Task<ServiceResult<CheckInResultDto>> CheckInAsync(string code)
     {
-        // Codes are generated in upper case; accept a hand-typed lower-case one too.
-        var normalized = code.Trim().ToUpperInvariant();
+        var normalized = Normalize(code);
         var now = DateTime.UtcNow;
 
-        var ticket = await _db.Tickets.AsNoTracking()
-            .Where(t => t.Code == normalized)
-            .Select(t => new
-            {
-                t.Code,
-                EventName = t.Event.Name,
-                t.Event.StartTime,
-                EventStatus = t.Event.Status,
-                t.Seat.Row,
-                t.Seat.Number,
-                t.UsedAt
-            })
-            .SingleOrDefaultAsync();
-
-        if (ticket is null)
+        var check = await EvaluateAsync(normalized, now);
+        if (check is null)
         {
-            return ServiceResult<CheckInResultDto>.NotFound("Piletit ei leitud.");
+            return ServiceResult<CheckInResultDto>.NotFound(NotFoundMessage);
         }
 
-        // First, because it's the reason that matters at the door: the event isn't taking place
-        // and the ticket was refunded, whatever its time or state.
-        if (ticket.EventStatus == EventStatus.Cancelled)
+        switch (check.Result)
         {
-            return ServiceResult<CheckInResultDto>.Conflict(
-                "Üritus on tühistatud.",
-                new Dictionary<string, object?> { ["reason"] = "Cancelled" });
+            case TicketCheckResult.Cancelled:
+                return ServiceResult<CheckInResultDto>.Conflict(
+                    check.Message,
+                    new Dictionary<string, object?> { ["reason"] = "Cancelled" });
+
+            case TicketCheckResult.AlreadyUsed:
+                return AlreadyUsed(check.UsedAt!.Value);
+
+            case TicketCheckResult.TooEarly:
+                return ServiceResult<CheckInResultDto>.Unprocessable(
+                    check.Message,
+                    new Dictionary<string, object?> { ["reason"] = "TooEarly", ["validFrom"] = check.ValidFrom });
+
+            case TicketCheckResult.Expired:
+                return ServiceResult<CheckInResultDto>.Unprocessable(
+                    check.Message,
+                    new Dictionary<string, object?> { ["reason"] = "Expired" });
         }
 
-        if (ticket.UsedAt.HasValue)
-        {
-            return AlreadyUsed(ticket.UsedAt.Value);
-        }
-
-        var outsideWindow = CheckEntryWindow(ticket.StartTime, now);
-        if (outsideWindow is not null)
-        {
-            return outsideWindow;
-        }
-
-        // A single conditional UPDATE instead of read-then-save: if two controllers scan the
-        // same ticket at once, the database lets only one of them change UsedAt from null, and
+        // CanEnter. A single conditional UPDATE instead of read-then-save: if two controllers scan
+        // the same ticket at once, the database lets only one of them change UsedAt from null, and
         // the other gets 0 affected rows.
         var updated = await _db.Tickets
             .Where(t => t.Code == normalized && t.UsedAt == null)
@@ -87,20 +87,63 @@ public class CheckInService : ICheckInService
                 .Where(t => t.Code == normalized)
                 .Select(t => t.UsedAt)
                 .SingleAsync();
-            return AlreadyUsed(usedAt!.Value);
+            return AlreadyUsed(AsUtc(usedAt!.Value));
         }
 
         return ServiceResult<CheckInResultDto>.Ok(
-            new CheckInResultDto(ticket.Code, ticket.EventName, ticket.Row, ticket.Number, now));
+            new CheckInResultDto(check.Code, check.EventName, check.Row, check.Number, now));
     }
 
-    /* Null when now is inside the event's entry window (EventClock.GetEntryWindow), otherwise
-       the 422 to return. The message depends on whether the event is today in venue time:
-       "doors open at 18:00" on the day, "valid from 04.12.2026" on an earlier day. */
-    private ServiceResult<CheckInResultDto>? CheckEntryWindow(DateTime eventStartUtc, DateTime now)
+    /* The check-in rules, in one place for both endpoints so their results and texts can't
+       differ. Null when there is no such ticket. In order, the first that applies:
+       Cancelled (the reason that matters at the door: the event isn't taking place and the ticket
+       was refunded, whatever its time or state), AlreadyUsed, TooEarly / Expired (outside the
+       entry window, EventClock.GetEntryWindow), otherwise CanEnter. */
+    private async Task<TicketCheckDto?> EvaluateAsync(string normalized, DateTime now)
     {
-        var (opens, closes) = _clock.GetEntryWindow(eventStartUtc);
-        var eventDay = _clock.LocalDate(eventStartUtc);
+        var ticket = await _db.Tickets.AsNoTracking()
+            .Where(t => t.Code == normalized)
+            .Select(t => new
+            {
+                t.Code,
+                EventName = t.Event.Name,
+                HallName = t.Event.Hall.Name,
+                t.Event.StartTime,
+                EventStatus = t.Event.Status,
+                t.Seat.Row,
+                t.Seat.Number,
+                BuyerEmail = t.User.Email,
+                t.UsedAt
+            })
+            .SingleOrDefaultAsync();
+
+        if (ticket is null)
+        {
+            return null;
+        }
+
+        // The database (SQLite, MariaDB) doesn't store DateTimeKind; times are saved as UTC.
+        var startsAt = AsUtc(ticket.StartTime);
+
+        TicketCheckDto Result(TicketCheckResult result, string message, DateTime? usedAt = null, DateTime? validFrom = null) =>
+            new(ticket.Code, ticket.EventName, ticket.HallName, startsAt, ticket.Row, ticket.Number,
+                ticket.BuyerEmail, result, message, usedAt, validFrom);
+
+        if (ticket.EventStatus == EventStatus.Cancelled)
+        {
+            return Result(TicketCheckResult.Cancelled, "Üritus on tühistatud.");
+        }
+
+        if (ticket.UsedAt.HasValue)
+        {
+            var usedAt = AsUtc(ticket.UsedAt.Value);
+            return Result(TicketCheckResult.AlreadyUsed, AlreadyUsedMessage(usedAt), usedAt: usedAt);
+        }
+
+        /* Outside the entry window the message depends on whether the event is today in venue
+           time: "doors open at 18:00" on the day, "valid from 04.12.2026" on an earlier day. */
+        var (opens, closes) = _clock.GetEntryWindow(startsAt);
+        var eventDay = _clock.LocalDate(startsAt);
         var today = _clock.LocalDate(now);
 
         if (now < opens)
@@ -108,9 +151,7 @@ public class CheckInService : ICheckInService
             var message = eventDay > today
                 ? $"Pilet kehtib alles {FormatDate(eventDay)}."
                 : $"Liiga vara - uksed avatakse {_clock.ToLocal(opens):HH:mm}.";
-            return ServiceResult<CheckInResultDto>.Unprocessable(
-                message,
-                new Dictionary<string, object?> { ["reason"] = "TooEarly", ["validFrom"] = opens });
+            return Result(TicketCheckResult.TooEarly, message, validFrom: opens);
         }
 
         if (now > closes)
@@ -120,12 +161,23 @@ public class CheckInService : ICheckInService
             var message = closedToday
                 ? "Pilet on aegunud - üritus on lõppenud."
                 : $"Pilet on aegunud - üritus oli {FormatDate(eventDay)}.";
-            return ServiceResult<CheckInResultDto>.Unprocessable(
-                message,
-                new Dictionary<string, object?> { ["reason"] = "Expired" });
+            return Result(TicketCheckResult.Expired, message);
         }
 
-        return null;
+        return Result(TicketCheckResult.CanEnter, "Pilet kehtib - võib siseneda.");
+    }
+
+    private const string NotFoundMessage = "Piletit ei leitud.";
+
+    // Codes are generated in upper case; accept a hand-typed lower-case one too.
+    private static string Normalize(string code)
+    {
+        return code.Trim().ToUpperInvariant();
+    }
+
+    private static DateTime AsUtc(DateTime fromDb)
+    {
+        return DateTime.SpecifyKind(fromDb, DateTimeKind.Utc);
     }
 
     private static string FormatDate(DateOnly day)
@@ -133,13 +185,16 @@ public class CheckInService : ICheckInService
         return day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
     }
 
-    private static ServiceResult<CheckInResultDto> AlreadyUsed(DateTime usedAtFromDb)
+    private static string AlreadyUsedMessage(DateTime usedAt)
     {
-        // The database (SQLite, MariaDB) doesn't store DateTimeKind; the time was saved as UTC.
-        var usedAt = DateTime.SpecifyKind(usedAtFromDb, DateTimeKind.Utc);
+        return $"Pilet on juba kasutatud ({usedAt:yyyy-MM-dd HH:mm:ss} UTC).";
+    }
+
+    private static ServiceResult<CheckInResultDto> AlreadyUsed(DateTime usedAt)
+    {
         // "usedAt" is also sent as its own field, for the client to show in local time.
         return ServiceResult<CheckInResultDto>.Conflict(
-            $"Pilet on juba kasutatud ({usedAt:yyyy-MM-dd HH:mm:ss} UTC).",
+            AlreadyUsedMessage(usedAt),
             new Dictionary<string, object?> { ["usedAt"] = usedAt });
     }
 }

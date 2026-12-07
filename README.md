@@ -317,6 +317,7 @@ Ajad salvestatakse mõlemas andmebaasis UTC-s.
 | `GET`    | `/api/tickets/my`                    | Buyer            | Enda piletid                                            |
 | `GET`    | `/api/tickets/{code}/qr`             | omanik või Admin | Pileti QR-kood (PNG)                                    |
 | `POST`   | `/api/tickets/{code}/email`          | omanik (Buyer)   | Pilet uuesti e-postile (202; 429, kui saadeti alla minuti tagasi) |
+| `GET`    | `/api/tickets/{code}/check`          | Controller       | Pileti kontroll kasutatuks märkimata: alati 200, tulemus (`CanEnter`, `AlreadyUsed`, `TooEarly`, `Expired`, `Cancelled`) on vastuses; 404 tundmatu koodi korral |
 | `POST`   | `/api/tickets/{code}/check-in`       | Controller       | Pileti märkimine kasutatuks (409, kui juba kasutatud; 422 väljaspool sissepääsuaega) |
 
 </details>
@@ -664,6 +665,7 @@ Times are stored in UTC in both databases.
 | `GET`    | `/api/tickets/my`                    | Buyer          | Your tickets                                                |
 | `GET`    | `/api/tickets/{code}/qr`             | owner or Admin | The ticket's QR code (PNG)                                  |
 | `POST`   | `/api/tickets/{code}/email`          | owner (Buyer)  | E-mail the ticket again (202; 429 if sent less than a minute ago) |
+| `GET`    | `/api/tickets/{code}/check`          | Controller     | Check a ticket without marking it used: always 200, the result (`CanEnter`, `AlreadyUsed`, `TooEarly`, `Expired`, `Cancelled`) is in the body; 404 for an unknown code |
 | `POST`   | `/api/tickets/{code}/check-in`       | Controller     | Mark the ticket as used (409 if it already was; 422 outside the entry window) |
 
 </details>

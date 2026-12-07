@@ -43,6 +43,14 @@ Content-Type: application/json
 
 { "email": "buyer2@sitsmart.ee", "password": "Buyer123!" }
 
+### Buyer whose only tickets are for tomorrow (for "too early" in section 8)
+# Expected: 200
+# @name loginHomme
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "homme@sitsmart.ee", "password": "Buyer123!" }
+
 ### Controller (checks tickets at the door)
 # Expected: 200
 # @name loginControl
@@ -497,8 +505,18 @@ Content-Type: application/json
 POST {{host}}/api/reservations/{{reserveToday.response.body.$.id}}/purchase
 Authorization: Bearer {{loginBuyer.response.body.$.token}}
 
+### Controller looks today's ticket up first (nothing is marked)
+# Expected: 200 ("result": "CanEnter", "Pilet kehtib - võib siseneda.", with hall, start and buyer e-mail)
+GET {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### Look it up again: the first look-up didn't use the ticket
+# Expected: 200 (still "result": "CanEnter", "usedAt": null)
+GET {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
 ### Controller checks today's ticket in (on time: the doors opened 60 min before the start)
-# Expected: 200
+# Expected: 200 (the look-ups above didn't use it)
 POST {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check-in
 Authorization: Bearer {{loginControl.response.body.$.token}}
 
@@ -506,6 +524,32 @@ Authorization: Bearer {{loginControl.response.body.$.token}}
 # Expected: 409 (already used; the message and "usedAt" say when)
 POST {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check-in
 Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### Look the used ticket up
+# Expected: 200 ("result": "AlreadyUsed", the same message as the 409 above, and "usedAt")
+GET {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### Tickets of homme@ (all for tomorrow's seeded event)
+# Expected: 200
+# @name hommeTickets
+GET {{host}}/api/tickets/my
+Authorization: Bearer {{loginHomme.response.body.$.token}}
+
+### Look up a ticket for tomorrow
+# Expected: 200 ("result": "TooEarly", "Pilet kehtib alles dd.MM.yyyy.", "validFrom" = doors; stays unused)
+GET {{host}}/api/tickets/{{hommeTickets.response.body.$[0].code}}/check
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### Look up an unknown ticket
+# Expected: 404
+GET {{host}}/api/tickets/{{unknownCode}}/check
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
+### Look up a ticket as a buyer
+# Expected: 403 (controllers only)
+GET {{host}}/api/tickets/{{purchaseToday.response.body.$.code}}/check
+Authorization: Bearer {{loginBuyer.response.body.$.token}}
 
 ### Later today: an event in 3 hours, so the doors (60 min before) open in 2 hours
 # (Run this before 21:00 Tallinn time, otherwise the event is tomorrow and the message says

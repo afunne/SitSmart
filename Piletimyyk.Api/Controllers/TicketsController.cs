@@ -8,7 +8,7 @@ using Piletimyyk.Api.Services.Email;
 namespace Piletimyyk.Api.Controllers;
 
 /* Buyers see the tickets they have bought and can e-mail them to themselves again; owners and
-   admins can get a ticket's QR code; controllers check tickets in at the door. */
+   admins can get a ticket's QR code; controllers look a ticket up and check it in at the door. */
 [ApiController]
 [Route("api/tickets")]
 // Roles are set per action: a class-level role would also apply to every action and can't be
@@ -62,6 +62,18 @@ public class TicketsController : ControllerBase
     {
         var result = await _ticketEmailService.ResendAsync(code, User.GetRequiredUserId(), cancellationToken);
         return this.ToAcceptedResult(result);
+    }
+
+    /* What check-in would say about the ticket now, WITHOUT marking it used: 200 with the result
+       ("CanEnter", "AlreadyUsed", "TooEarly", "Expired" or "Cancelled") and its message for any
+       existing ticket, 404 for an unknown code. Same rules and texts as POST check-in. */
+    [HttpGet("{code}/check")]
+    [Authorize(Roles = Roles.Controller)]
+    [ProducesResponseType(typeof(TicketCheckDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TicketCheckDto>> Check(string code)
+    {
+        return this.ToActionResult(await _checkInService.CheckAsync(code));
     }
 
     /* Marks the ticket as used. 409 if it was already used (the message says when),
