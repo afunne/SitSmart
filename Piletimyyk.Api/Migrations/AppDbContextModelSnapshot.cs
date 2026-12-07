@@ -157,6 +157,9 @@ namespace Piletimyyk.Api.Migrations
                     b.Property<int>("EventId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("ExpiredNotifiedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(10,2)");
 

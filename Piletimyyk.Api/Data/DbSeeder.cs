@@ -306,6 +306,7 @@ public static class DbSeeder
                     purchasedAt = now.AddDays(-random.Next(0, 4)).AddMinutes(-random.Next(5, 600));
                 }
 
+                var used = i < usedCount;
                 db.Tickets.Add(new Ticket
                 {
                     Code = codeGenerator.Generate(),
@@ -314,7 +315,11 @@ public static class DbSeeder
                     User = owners[i],
                     Price = ev.Price,
                     PurchasedAt = purchasedAt,
-                    UsedAt = i < usedCount ? ev.StartTime.AddMinutes(10) : null
+                    UsedAt = used ? ev.StartTime.AddMinutes(10) : null,
+                    /* Unused tickets of the past event (days ago, so its entry window is long closed)
+                       count as already e-mailed: otherwise the worker's first run would send an
+                       "expired" e-mail for each demo buyer. */
+                    ExpiredNotifiedAt = isPast && !used ? now : null
                 });
             }
 

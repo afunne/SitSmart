@@ -172,6 +172,9 @@ namespace Piletimyyk.Api.Data.Migrations.MySql
                     b.Property<int>("EventId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ExpiredNotifiedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(10,2)");
 

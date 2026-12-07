@@ -627,6 +627,22 @@ Authorization: Bearer {{loginBuyer.response.body.$.token}}
 # Expected: 401
 POST {{host}}/api/reservations/release-expired
 
+### E-mail buyers whose tickets expired unused (the worker's second job)
+# Expected: 200 ({ "emails": N, "tickets": M }: one e-mail per buyer and event, in smtp4dev;
+# 0 and 0 on a fresh database, whose expired demo tickets count as already e-mailed)
+POST {{host}}/api/tickets/notify-expired
+Authorization: Bearer {{loginService.response.body.$.token}}
+
+### Again right away
+# Expected: 200 ({ "emails": 0, "tickets": 0 }: each ticket is e-mailed once)
+POST {{host}}/api/tickets/notify-expired
+Authorization: Bearer {{loginService.response.body.$.token}}
+
+### Notify as a controller
+# Expected: 403 (service only)
+POST {{host}}/api/tickets/notify-expired
+Authorization: Bearer {{loginControl.response.body.$.token}}
+
 
 ### ===== 11. Admin: stats =====
 

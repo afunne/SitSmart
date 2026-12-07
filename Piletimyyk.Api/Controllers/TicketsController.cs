@@ -8,7 +8,8 @@ using Piletimyyk.Api.Services.Email;
 namespace Piletimyyk.Api.Controllers;
 
 /* Buyers see the tickets they have bought and can e-mail them to themselves again; owners and
-   admins can get a ticket's QR code; controllers look a ticket up and check it in at the door. */
+   admins can get a ticket's QR code; controllers look a ticket up and check it in at the door;
+   the worker (Service) has buyers of expired tickets e-mailed. */
 [ApiController]
 [Route("api/tickets")]
 // Roles are set per action: a class-level role would also apply to every action and can't be
@@ -21,12 +22,18 @@ public class TicketsController : ControllerBase
     private readonly ITicketService _ticketService;
     private readonly ICheckInService _checkInService;
     private readonly ITicketEmailService _ticketEmailService;
+    private readonly IExpiredTicketService _expiredTicketService;
 
-    public TicketsController(ITicketService ticketService, ICheckInService checkInService, ITicketEmailService ticketEmailService)
+    public TicketsController(
+        ITicketService ticketService,
+        ICheckInService checkInService,
+        ITicketEmailService ticketEmailService,
+        IExpiredTicketService expiredTicketService)
     {
         _ticketService = ticketService;
         _checkInService = checkInService;
         _ticketEmailService = ticketEmailService;
+        _expiredTicketService = expiredTicketService;
     }
 
     // The caller's tickets: upcoming events first (soonest first), then past ones.
@@ -62,6 +69,16 @@ public class TicketsController : ControllerBase
     {
         var result = await _ticketEmailService.ResendAsync(code, User.GetRequiredUserId(), cancellationToken);
         return this.ToAcceptedResult(result);
+    }
+
+    /* E-mails buyers whose tickets expired unused (one e-mail per buyer and event, queued) and
+       marks those tickets, so each is e-mailed once. Called by the worker on every tick. */
+    [HttpPost("notify-expired")]
+    [Authorize(Roles = Roles.Service)]
+    [ProducesResponseType(typeof(NotifyExpiredResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<NotifyExpiredResponse>> NotifyExpired()
+    {
+        return Ok(await _expiredTicketService.NotifyExpiredAsync());
     }
 
     /* What check-in would say about the ticket now, WITHOUT marking it used: 200 with the result

@@ -38,6 +38,14 @@ public class EventClock
         return (start.AddMinutes(-_options.OpensMinutesBefore), start.AddHours(_options.ClosesHoursAfter));
     }
 
+    /* Events that started before this UTC time have a closed entry window at utcNow (the same
+       rule as GetEntryWindow: closed when utcNow > start + ClosesHoursAfter). For database
+       queries, where GetEntryWindow can't be called per row. */
+    public DateTime EntryClosedForStartsBefore(DateTime utcNow)
+    {
+        return utcNow.AddHours(-_options.ClosesHoursAfter);
+    }
+
     /* Cancelled: the event was cancelled (comes first: the ticket is refunded, whatever else).
        Used: it was scanned. Expired: the entry window has closed without a scan. Active: the
        event is today (venue time) or its window is already open. Upcoming: a later day. */

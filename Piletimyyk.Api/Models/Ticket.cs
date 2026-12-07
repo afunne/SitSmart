@@ -18,6 +18,10 @@ public class Ticket
        real payments, so a refund is this timestamp plus an e-mail to the buyer. */
     public DateTime? RefundedAt { get; set; }
 
+    /* When the buyer was e-mailed that the ticket expired unused (UTC); null until then. Only
+       set once, so POST /api/tickets/notify-expired never sends the same ticket twice. */
+    public DateTime? ExpiredNotifiedAt { get; set; }
+
     public Event Event { get; set; } = null!;
     public Seat Seat { get; set; } = null!;
     public User User { get; set; } = null!;
