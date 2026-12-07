@@ -47,7 +47,8 @@ SitSmart on piletimüügi rakendus, kus ostja valib saaliplaanilt koha, hoiab se
 ostab pileti QR-koodiga. Saaliplaan uueneb reaalajas: kui keegi teine koha broneerib või ostab,
 näed seda kohe, ilma lehte uuesti laadimata. Administraator haldab saale ja üritusi ning näeb
 müügistatistikat, kontrolör laseb ukse peal piletid sisse. Taustal töötav Worker[^et-worker]
-vabastab aegunud broneeringud.
+teeb kahte tööd: vabastab aegunud broneeringud ja laseb API-l saata kirja ostjatele, kelle pilet jäi
+kasutamata ja aegus (raha ei tagastata; tagastatakse ainult tühistatud ürituse piletid).
 
 ## <img src="https://api.iconify.design/lucide/armchair.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Kohtade olekud
 
@@ -75,7 +76,7 @@ flowchart LR
     B <-->|"WebSocket /ws/seats"| A
     A -.->|"SeatReserved / SeatReleased / SeatSold"| B
     A <-->|"EF Core"| D
-    W -->|"POST release-expired<br/>iga minut, Service JWT"| A
+    W -->|"POST release-expired, notify-expired<br/>iga minut, Service JWT"| A
 ```
 
 - **Kontrollerid on õhukesed:** nad kutsuvad teenust ja teisendavad `ServiceResult`-i
@@ -320,6 +321,7 @@ Ajad salvestatakse mõlemas andmebaasis UTC-s.
 | `POST`   | `/api/tickets/{code}/email`          | omanik (Buyer)   | Pilet uuesti e-postile (202; 429, kui saadeti alla minuti tagasi) |
 | `GET`    | `/api/tickets/{code}/check`          | Controller       | Pileti kontroll kasutatuks märkimata: alati 200, tulemus (`CanEnter`, `AlreadyUsed`, `TooEarly`, `Expired`, `Cancelled`) on vastuses; 404 tundmatu koodi korral |
 | `POST`   | `/api/tickets/{code}/check-in`       | Controller       | Pileti märkimine kasutatuks (409, kui juba kasutatud; 422 väljaspool sissepääsuaega) |
+| `POST`   | `/api/tickets/notify-expired`        | Service          | Kiri ostjatele, kelle pilet aegus kasutamata (üks kiri ostja ja ürituse kohta, iga pilet üks kord; Worker). Vastus `{ emails, tickets }` |
 
 </details>
 
@@ -359,7 +361,7 @@ Server lisab ühenduse gruppi `event-{eventId}` ja saadab sinna iga kohamuutuse.
 SitSmart/
 ├── Piletimyyk.Api/       ASP.NET Core Web API: kontrollerid, teenused, EF Core, WebSocket
 │   └── Piletimyyk.Api.http   kõik otspunktid kõigi rollidega
-├── Piletimyyk.Worker/    taustateenus, mis vabastab aegunud broneeringud
+├── Piletimyyk.Worker/    taustateenus: vabastab aegunud broneeringud, kirjad aegunud piletite kohta
 ├── client/               React + TypeScript + Vite
 ├── docs/                 disainijuhend
 └── tests/                double-sale.ps1
@@ -394,7 +396,8 @@ SitSmart is a ticket sales app where buyers pick a seat on the hall map, hold it
 and buy a ticket with a QR code. The seat map updates live: when someone else reserves or buys a
 seat, you see it right away, without reloading the page. Admins manage halls and events and see
 the sales statistics, and controllers check tickets in at the door. A background Worker[^en-worker]
-releases expired holds.
+does two jobs: it releases expired holds, and has the API e-mail buyers whose ticket expired unused
+(no refund; only tickets of a cancelled event are refunded).
 
 ## <img src="https://api.iconify.design/lucide/armchair.svg?color=%23E0457B" alt="" width="24" height="24">&nbsp;Seat states
 
@@ -422,7 +425,7 @@ flowchart LR
     B <-->|"WebSocket /ws/seats"| A
     A -.->|"SeatReserved / SeatReleased / SeatSold"| B
     A <-->|"EF Core"| D
-    W -->|"POST release-expired<br/>every minute, Service JWT"| A
+    W -->|"POST release-expired, notify-expired<br/>every minute, Service JWT"| A
 ```
 
 - **Thin controllers:** they call a service and turn its `ServiceResult` into an HTTP response
@@ -670,6 +673,7 @@ Times are stored in UTC in both databases.
 | `POST`   | `/api/tickets/{code}/email`          | owner (Buyer)  | E-mail the ticket again (202; 429 if sent less than a minute ago) |
 | `GET`    | `/api/tickets/{code}/check`          | Controller     | Check a ticket without marking it used: always 200, the result (`CanEnter`, `AlreadyUsed`, `TooEarly`, `Expired`, `Cancelled`) is in the body; 404 for an unknown code |
 | `POST`   | `/api/tickets/{code}/check-in`       | Controller     | Mark the ticket as used (409 if it already was; 422 outside the entry window) |
+| `POST`   | `/api/tickets/notify-expired`        | Service        | E-mail buyers whose ticket expired unused (one e-mail per buyer and event, each ticket once; the Worker). Returns `{ emails, tickets }` |
 
 </details>
 
@@ -708,7 +712,7 @@ The server adds the connection to the group `event-{eventId}` and sends every se
 SitSmart/
 ├── Piletimyyk.Api/       ASP.NET Core Web API: controllers, services, EF Core, WebSocket
 │   └── Piletimyyk.Api.http   every endpoint with every role
-├── Piletimyyk.Worker/    background service that releases expired holds
+├── Piletimyyk.Worker/    background service: releases expired holds, e-mails about expired tickets
 ├── client/               React + TypeScript + Vite
 ├── docs/                 design guide
 └── tests/                double-sale.ps1

@@ -16,6 +16,7 @@ public class PiletimyykApiClient(
     public const string HttpClientName = "PiletimyykApi";
 
     private const string ReleaseExpiredPath = "api/reservations/release-expired";
+    private const string NotifyExpiredPath = "api/tickets/notify-expired";
 
     private readonly SemaphoreSlim _loginLock = new(1, 1);
     private string? _token;
@@ -28,6 +29,17 @@ public class PiletimyykApiClient(
 
         return await response.Content.ReadFromJsonAsync<ReleaseExpiredResponse>(cancellationToken)
             ?? throw new InvalidOperationException($"{ReleaseExpiredPath} returned an empty body.");
+    }
+
+    /* Calls POST api/tickets/notify-expired: the API e-mails buyers whose tickets expired unused
+       and returns how many e-mails and tickets that was. */
+    public async Task<NotifyExpiredResponse> NotifyExpiredTicketsAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAuthorizedAsync(HttpMethod.Post, NotifyExpiredPath, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<NotifyExpiredResponse>(cancellationToken)
+            ?? throw new InvalidOperationException($"{NotifyExpiredPath} returned an empty body.");
     }
 
     // Sends a request with the cached token; on 401 logs in again and retries once.
