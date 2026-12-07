@@ -210,7 +210,10 @@ interface FillByEventProps {
   eventsById: Map<number, EventDto>
 }
 
-/** One row per event: name and date, a stacked bar (sold | reserved | free), fill % and sold / total. */
+/**
+ * One row per event: name and date, a stacked bar (sold | reserved | free), fill % and sold / total,
+ * with the reserved count after it when there are any.
+ */
 function FillByEvent({ stats, eventsById }: FillByEventProps) {
   const share = (part: number, total: number) => (total === 0 ? '0%' : `${(part / total) * 100}%`)
 
@@ -263,7 +266,10 @@ function FillByEvent({ stats, eventsById }: FillByEventProps) {
                         )}
                       </div>
                       <span className="fill-row-percent tabular">{formatPercent(Math.round(s.fillPercent))}</span>
-                      <span className="fill-row-count tabular">{s.sold} / {s.totalSeats}</span>
+                      <span className="fill-row-count tabular">
+                        <span>{s.sold} / {s.totalSeats}</span>
+                        {s.reserved > 0 && <span className="fill-row-reserved">+{s.reserved} broneeritud</span>}
+                      </span>
                     </>
                   )}
                 </li>

@@ -104,6 +104,12 @@
   background: var(--seat-reserved);
 }
 
+/* One or two held seats in a big hall are under 1px wide and look like a glitch; the segment is
+   only rendered when reserved > 0, so it never shows up for an event without holds. */
+.fill-bar-reserved {
+  min-width: 6px;
+}
+
 /* Free is the empty track; its outline (4.33:1 on Deep Plum) shows where the bar ends. */
 .fill-swatch--free {
   background: var(--plum-raised);
@@ -114,10 +120,12 @@
   overflow-x: auto;
 }
 
+/* The rows share these columns (subgrid), so the count column is as wide as the longest count
+   ("38 / 96 +2 broneeritud") and every bar has the same length. */
 .fill-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) 1fr 64px max-content;
+  gap: 14px 16px;
   min-width: 640px;
   margin: 0;
   padding: 0;
@@ -125,10 +133,10 @@
 }
 
 .fill-row {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(160px, 240px) 1fr 64px 96px;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 16px;
 }
 
 .fill-row-name {
@@ -148,10 +156,9 @@
   color: var(--lavender);
 }
 
-/* The track is the free part; sold and reserved fill it from the left with a 2px gap between them. */
+/* The track is the free part; sold and reserved fill it from the left, touching each other. */
 .fill-bar {
   display: flex;
-  gap: 2px;
   height: 18px;
   overflow: hidden;
   border-radius: 9px;
@@ -165,9 +172,18 @@
 }
 
 .fill-row-count {
-  text-align: right;
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
   font-size: 14px;
   color: var(--lavender);
+}
+
+.fill-row-reserved {
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 /* A cancelled event: the badge and its refunds in place of the bar, % and count. */
@@ -202,6 +218,7 @@
 
   /* The bars fit the width: the name on its own line, then the bar, % and count. */
   .fill-rows {
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     gap: 16px;
   }
@@ -226,9 +243,17 @@
     grid-area: percent;
   }
 
+  /* "+2 broneeritud" goes under the count, so the bar keeps its width on a narrow screen. */
   .fill-row-count {
     grid-area: count;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
     font-size: 13px;
+  }
+
+  .fill-row-reserved {
+    font-size: 12px;
   }
 
   /* The whole line under the name. */
